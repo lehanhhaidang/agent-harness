@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Agent Harness, a self-hosted chatbot harness: a service that runs next to another project as a Docker image. It provides agents with knowledge and tools, human approval, workflows, a chat widget and other channels, evaluation, and an Admin UI.
+Dawkeep, a self-hosted platform for AI agents, workflows, and knowledge, with a person in charge. It runs as Docker images, on its own or next to another project. It provides agents with knowledge and tools, human approval, workflows, a chat widget and other channels, evaluation, and an Admin UI.
 
 What each part does, how it works, and what to know before changing it is in [docs/modules/](docs/modules/README.md). Read the module of the feature you are about to change, above all its section "Before you change it". When a module and the code disagree, trust the code and correct the module.
 

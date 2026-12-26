@@ -63,8 +63,8 @@ def test_key_is_shown_once_and_stored_as_a_hash(client: TestClient, server_key: 
     _, deployment, key = server_key
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
 
-    assert key["secret"].startswith("harness_sk_")
-    assert len(key["secret"]) == len("harness_sk_") + 43
+    assert key["secret"].startswith("dawkeep_sk_")
+    assert len(key["secret"]) == len("dawkeep_sk_") + 43
     assert key["key_prefix"] == key["secret"][:12]
     sign_in(client)
     listed = client.get(f"/console/api/deployments/{deployment['id']}/api-keys").json()
@@ -134,7 +134,7 @@ def test_unknown_key_and_disabled_deployment_look_the_same(
     client: TestClient, server_key: tuple[dict, dict, dict]
 ) -> None:
     app, _, key = server_key
-    unknown = client.post("/v1/chat/messages", json={"query": "Hi"}, headers={"Authorization": "Bearer harness_sk_x"})
+    unknown = client.post("/v1/chat/messages", json={"query": "Hi"}, headers={"Authorization": "Bearer dawkeep_sk_x"})
     csrf = sign_in(client)
     client.put(f"/console/api/apps/{app['id']}/deployments/api", json={"enabled": False}, headers=csrf)
     client.cookies.clear()
@@ -147,7 +147,7 @@ def test_unknown_key_and_disabled_deployment_look_the_same(
 def test_identity_mismatches_are_refused(client: TestClient, server_key: tuple[dict, dict, dict]) -> None:
     _, _, key = server_key
     with_token = client.post(
-        "/v1/chat/messages", json={"query": "Hi"}, headers={**bearer(key), "X-Harness-User-Token": "a.b.c"}
+        "/v1/chat/messages", json={"query": "Hi"}, headers={**bearer(key), "X-Dawkeep-User-Token": "a.b.c"}
     )
     bad_user = client.post("/v1/chat/messages", json={"query": "Hi", "external_user_id": "a\nb"}, headers=bearer(key))
 
@@ -171,7 +171,7 @@ def test_verified_user_key_takes_identity_from_the_host_token(client: TestClient
     use_scripted_model(client, ["Hi"])
 
     token = host.sign({"sub": "u-42", "email": "u42@example.com"})
-    ok = client.post("/v1/chat/messages", json={"query": "Hi"}, headers={**bearer(key), "X-Harness-User-Token": token})
+    ok = client.post("/v1/chat/messages", json={"query": "Hi"}, headers={**bearer(key), "X-Dawkeep-User-Token": token})
     no_token = client.post("/v1/chat/messages", json={"query": "Hi"}, headers=bearer(key))
     forged = HostIdentity(private_key=ec.generate_private_key(ec.SECP256R1()), jwks_url=host.jwks_url).sign(
         {"sub": "u-42"}
@@ -179,12 +179,12 @@ def test_verified_user_key_takes_identity_from_the_host_token(client: TestClient
     bad = client.post(
         "/v1/chat/messages",
         json={"query": "Hi"},
-        headers={**bearer(key), "X-Harness-User-Token": forged},
+        headers={**bearer(key), "X-Dawkeep-User-Token": forged},
     )
     with_external = client.post(
         "/v1/chat/messages",
         json={"query": "Hi", "external_user_id": "tg-1"},
-        headers={**bearer(key), "X-Harness-User-Token": token},
+        headers={**bearer(key), "X-Dawkeep-User-Token": token},
     )
 
     assert ok.status_code == 200, ok.text

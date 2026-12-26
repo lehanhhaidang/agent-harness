@@ -5,7 +5,7 @@ per tool the arguments the model fills (`parameters`, a JSON schema) and the val
 fills when the tool is attached to an app (`settings_schema`). Plugins never read settings or
 the database; they receive decrypted credentials and the admin's settings with each call.
 
-Invariant (the harness's central one, for tools): a tool acts only with what the run's caller
+Invariant (Dawkeep's central one, for tools): a tool acts only with what the run's caller
 may do. `ToolContext.requester` carries the caller's verified roles, and tools that read
 knowledge search with exactly those roles.
 """
@@ -164,7 +164,7 @@ class ToolPlugin(Protocol):
         """What this call must ask the person chatting before it runs, or why it cannot be asked (spec P4-01).
 
         None to run it now. Called again with `invocation.call.answer` once answered. Cheap and without I/O.
-        Only harness tools may ask for secret fields, each naming a registered secret handler.
+        Only built-in tools may ask for secret fields, each naming a registered secret handler.
         """
         ...
 

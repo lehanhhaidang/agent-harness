@@ -23,7 +23,7 @@ from libs.caller import (
 from services.widget.contracts import InvalidWidgetTokenError
 
 ALGORITHM = "HS256"
-ISSUER = "agent-harness"
+ISSUER = "dawkeep"
 TOKEN_TYPE = "widget"
 KIND_USER = "user"
 KIND_ANONYMOUS = "anonymous"

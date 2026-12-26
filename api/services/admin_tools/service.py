@@ -117,7 +117,7 @@ class AdminToolService:
             widget = self._widget(caller, app_id, deployment_id)
         if widget is None:
             return {"widget": None, "message": NO_WIDGET}
-        origin = self.public_url or "https://<your Agent Harness address>"
+        origin = self.public_url or "https://<your Dawkeep address>"
         settings = f'appCode: "{widget.code}"'
         if widget.anonymous_enabled:
             settings += f', siteKey: "{widget.site_key}"'
@@ -126,7 +126,7 @@ class AdminToolService:
             "widget": {"id": str(widget.id), "name": widget.name},
             "enabled": widget.enabled,
             "allowed_origins": list(widget.allowed_origins),
-            "snippet": f"{loader}\n<script>HarnessChat.init({{ {settings} }});</script>",
+            "snippet": f"{loader}\n<script>Dawkeep.init({{ {settings} }});</script>",
         }
 
     # ---------- group B: create or change, confirmed by default ----------

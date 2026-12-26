@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings
 class StorageSettings(BaseSettings):
     STORAGE_FILES_ROOT: str = Field(
         default="storage/files",
-        description="Directory for uploaded files; inside the harness-storage volume in Docker.",
+        description="Directory for uploaded files; inside the dawkeep_storage volume in Docker.",
     )
     EMBEDDING_QUERY_CACHE_SECONDS: int = Field(
         default=600,

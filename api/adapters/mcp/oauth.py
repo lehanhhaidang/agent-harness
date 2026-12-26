@@ -40,7 +40,7 @@ from services.tools.custom_contracts import AddressChecker, ToolUrlBlockedError
 
 MAX_ANSWER_BYTES = 256 * 1024
 REQUEST_TIMEOUT_SECONDS = 20
-CLIENT_NAME = "Agent Harness"
+CLIENT_NAME = "Dawkeep"
 PROBE = {
     "jsonrpc": "2.0",
     "id": 1,
@@ -48,7 +48,7 @@ PROBE = {
     "params": {
         "protocolVersion": LATEST_PROTOCOL_VERSION,
         "capabilities": {},
-        "clientInfo": {"name": "agent-harness", "version": "0.1"},
+        "clientInfo": {"name": "dawkeep", "version": "0.1"},
     },
 }
 

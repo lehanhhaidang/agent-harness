@@ -2,7 +2,7 @@
 
 A form is a flat JSON Schema object in MCP elicitation's subset: `string` (lengths, `format` of `email`, `uri`,
 `date`, `date-time`, single choice with `enum` or `oneOf`), `number` and `integer` (bounds), `boolean`, and `array`
-of strings for multiple choice. The harness adds `format: "secret"` with a `handler`, which only harness tools may
+of strings for multiple choice. Dawkeep adds `format: "secret"` with a `handler`, which only built-in tools may
 use: a secret value goes to its handler and is replaced by `PROVIDED` everywhere else.
 """
 
@@ -104,7 +104,7 @@ def _check_string(name: str, field: Mapping[str, Any], *, secrets_allowed: bool)
     fmt = field.get("format")
     if fmt == SECRET:
         if not secrets_allowed:
-            raise InputProblemError(name, "secret fields can only be asked by the harness")
+            raise InputProblemError(name, "secret fields can only be asked by Dawkeep")
         if not isinstance(field.get("handler"), str) or "default" in field or _has_choices(field):
             raise InputProblemError(name, "a secret field names a handler and has no default or choices")
         return

@@ -16756,9 +16756,9 @@ export type SendChatMessageData = {
     body: ChatMessageRequest;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path?: never;
     query?: never;
@@ -16795,9 +16795,9 @@ export type V1ListConversationsData = {
     body?: never;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path?: never;
     query?: {
@@ -16837,9 +16837,9 @@ export type V1DeleteConversationData = {
     body?: never;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path: {
         /**
@@ -16878,9 +16878,9 @@ export type V1GetConversationMessagesData = {
     body?: never;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path: {
         /**
@@ -16919,9 +16919,9 @@ export type V1McpData = {
     body?: never;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path?: never;
     query?: {
@@ -16953,9 +16953,9 @@ export type V1GetRunData = {
     body?: never;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path: {
         /**
@@ -17000,9 +17000,9 @@ export type V1ConfirmToolCallData = {
     body: ConfirmationRequest;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path: {
         /**
@@ -17049,9 +17049,9 @@ export type V1ResumeEventsData = {
          */
         'Last-Event-ID'?: string | null;
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path: {
         /**
@@ -17090,9 +17090,9 @@ export type V1AnswerInputRequestData = {
     body: InputAnswerRequest;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path: {
         /**
@@ -17135,9 +17135,9 @@ export type V1StopRunData = {
     body?: never;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path: {
         /**
@@ -17174,9 +17174,9 @@ export type V1ListWorkflowsData = {
     body?: never;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path?: never;
     query?: {
@@ -17212,9 +17212,9 @@ export type V1GetWorkflowRunData = {
     body?: never;
     headers?: {
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path: {
         /**
@@ -17269,9 +17269,9 @@ export type V1RunWorkflowData = {
          */
         'idempotency-key'?: string | null;
         /**
-         * X-Harness-User-Token
+         * X-Dawkeep-User-Token
          */
-        'X-Harness-User-Token'?: string | null;
+        'X-Dawkeep-User-Token'?: string | null;
     };
     path: {
         /**

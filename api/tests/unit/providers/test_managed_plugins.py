@@ -1,4 +1,4 @@
-"""The "Agent Harness" provider: metering, refusals, and what it hides of the real provider."""
+"""The "Dawkeep" provider: metering, refusals, and what it hides of the real provider."""
 
 import asyncio
 from collections.abc import AsyncIterator, Mapping, Sequence

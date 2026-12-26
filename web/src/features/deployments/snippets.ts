@@ -3,8 +3,8 @@
  * secrets never appear: the private key and API key are read from environment variables.
  */
 
-export const SIGNING_KEY_ENV = "HARNESS_SIGNING_KEY";
-export const API_KEY_ENV = "HARNESS_API_KEY";
+export const SIGNING_KEY_ENV = "DAWKEEP_SIGNING_KEY";
+export const API_KEY_ENV = "DAWKEEP_API_KEY";
 
 export type WidgetSnippetInput = {
   origin: string;
@@ -33,7 +33,7 @@ export function widgetHtml({
   return [
     `<script src="${origin}/embed.js"></script>`,
     "<script>",
-    "  const chat = HarnessChat.init({",
+    "  const chat = Dawkeep.init({",
     ...lines,
     "  });",
     "  // On sign-out: chat.destroy();",

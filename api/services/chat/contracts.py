@@ -212,7 +212,7 @@ class InputOption:
 class InputAsk:
     """What a tool asks the person chatting before it goes on (spec P4-01): confirm, choose, or fill a form.
 
-    Invariant: only a harness tool's form may have `format: "secret"` fields, each naming a registered handler.
+    Invariant: only a built-in tool's form may have `format: "secret"` fields, each naming a registered handler.
     """
 
     kind: InputKind

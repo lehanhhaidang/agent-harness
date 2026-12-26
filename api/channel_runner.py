@@ -19,7 +19,7 @@ from typing import Any, Literal
 import discord
 
 from adapters.redis_keys import CHANNELS_RELOAD_CHANNEL
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from enums.channels import (
     ChannelConnectionState,
     ChannelName,
@@ -194,7 +194,7 @@ def _build_discord_client(
     intents = discord.Intents.default()
     intents.message_content = True
 
-    class HarnessDiscordClient(discord.Client):
+    class DawkeepDiscordClient(discord.Client):
         async def on_ready(self) -> None:
             logger.info("Discord gateway ready for deployment %s", target.deployment_id)
             await _set_state(services, target, ChannelConnectionState.CONNECTED)
@@ -216,7 +216,7 @@ def _build_discord_client(
                 await interaction.response.defer()
             await asyncio.to_thread(queue.enqueue_button, target.deployment_id, press)
 
-    return HarnessDiscordClient(intents=intents, proxy=proxy)
+    return DawkeepDiscordClient(intents=intents, proxy=proxy)
 
 
 async def _run_discord_gateway(
@@ -321,7 +321,7 @@ def _runner_coro(services: ApplicationServices, target: ChannelDeploymentTarget,
     return None
 
 
-async def run_supervisor(settings: HarnessSettings) -> None:
+async def run_supervisor(settings: DawkeepSettings) -> None:
     services = build_application_services(settings)
     running: dict[DeploymentId, _Running] = {}
     events = EventListener(services.workflow_listeners)
@@ -358,7 +358,7 @@ async def run_supervisor(settings: HarnessSettings) -> None:
 
 
 def main() -> None:
-    settings = HarnessSettings()
+    settings = DawkeepSettings()
     configure_logging(settings.LOG_LEVEL)
     logger.info("Starting channel runner")
     asyncio.run(run_supervisor(settings))

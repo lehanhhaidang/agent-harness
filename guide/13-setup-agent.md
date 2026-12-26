@@ -1,6 +1,6 @@
 # The Setup Agent
 
-The Setup Agent is the assistant in the bottom-right corner of the Admin UI. It sets up chatbots with you by chat and answers questions about Agent Harness from this guide. It is built in: every workspace has one, and only owners and admins see it.
+The Setup Agent is the assistant in the bottom-right corner of the Admin UI. It sets up chatbots with you by chat and answers questions about Dawkeep from this guide. It is built in: every workspace has one, and only owners and admins see it.
 
 ## The first time: entering a provider key
 
@@ -9,7 +9,7 @@ The Setup Agent needs an AI model to work with, so the first time it shows a wel
 1. Choose the **Provider** (for example OpenAI or OpenRouter). **Where do I get a key?** opens the provider's key page.
 2. Paste the **API key**. The field hides what you type.
 3. Check the **Model**. It is filled in with a suggestion, such as `gpt-4o-mini`.
-4. Click **Check connection**. Agent Harness makes one small request to the provider with this key.
+4. Click **Check connection**. Dawkeep makes one small request to the provider with this key.
 5. When the check passes, click **Save and start**. The chat opens.
 
 The key is encrypted on your server, never shown again, and never sent to the AI. You can see or remove it on **Model providers**. If you would rather not use the form, **I'd rather set it up myself** opens **Model providers**.
@@ -69,4 +69,4 @@ On **Settings > General**, the **Setup Agent** section has:
 - **Show the Setup Agent:** turn it off to hide it from the Admin UI.
 - **Provider** and **Model:** the model it thinks with. Leave the model empty to use the first provider that has a key, with that provider's suggested model. A stronger model follows multi-step setups better.
 
-The Setup Agent itself cannot be edited: each new version of Agent Harness brings its own instructions, tools, and guide. Your two settings stay.
+The Setup Agent itself cannot be edited: each new version of Dawkeep brings its own instructions, tools, and guide. Your two settings stay.

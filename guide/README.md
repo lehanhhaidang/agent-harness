@@ -1,12 +1,12 @@
-# Agent Harness User Guide
+# Dawkeep User Guide
 
-This guide explains how to use Agent Harness from its Admin UI. It is written for the people who set up and run chatbots, not for developers of Agent Harness itself. Steps that need a developer of your own website (embedding code, signing user tokens, calling the API from a server) are marked as such.
+This guide explains how to use Dawkeep from its Admin UI. It is written for the people who set up and run chatbots, not for developers of Dawkeep itself. Steps that need a developer of your own website (embedding code, signing user tokens, calling the API from a server) are marked as such.
 
 These pages are also the knowledge base of the Setup Agent, the assistant built into the Admin UI, so each section is written to make sense on its own.
 
 | Page | What it covers |
 |---|---|
-| [01-getting-started.md](01-getting-started.md) | What Agent Harness is, installing it, first-time setup, finding your way around, and managing members |
+| [01-getting-started.md](01-getting-started.md) | What Dawkeep is, installing it, first-time setup, finding your way around, and managing members |
 | [02-model-providers.md](02-model-providers.md) | Connecting OpenAI or OpenRouter, testing the connection, and what each test result means |
 | [03-agents-and-prompts.md](03-agents-and-prompts.md) | Creating a chatbot (agent), its readiness checklist, model, prompt, trying a draft, and usage |
 | [04-deployments.md](04-deployments.md) | The three ways people reach a chatbot, and the settings every deployment shares |

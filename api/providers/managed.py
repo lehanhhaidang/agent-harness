@@ -1,4 +1,4 @@
-"""The "Agent Harness" provider: models the system admin lends to a workspace.
+"""The "Dawkeep" provider: models the system admin lends to a workspace.
 
 It is an ordinary plugin of each registry, so every slice that calls a model goes through it without knowing it.
 Its credentials name the workspace instead of holding a key. At each call the alias is looked up, the month's

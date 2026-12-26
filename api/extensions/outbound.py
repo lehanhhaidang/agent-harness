@@ -4,13 +4,13 @@ import logging
 
 from ssrfguard.resolvers import UdpResolver, nameservers_from_resolv_conf
 
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from libs.outbound_http import OutboundPolicy, Resolver
 
 logger = logging.getLogger(__name__)
 
 
-def build_outbound_policy(settings: HarnessSettings) -> OutboundPolicy:
+def build_outbound_policy(settings: DawkeepSettings) -> OutboundPolicy:
     return OutboundPolicy(
         allowed_ports=settings.OUTBOUND_ALLOWED_PORTS,
         allowed_networks=settings.OUTBOUND_ALLOWED_NETWORKS,
@@ -21,7 +21,7 @@ def build_outbound_policy(settings: HarnessSettings) -> OutboundPolicy:
     )
 
 
-def build_resolver(settings: HarnessSettings) -> Resolver | None:
+def build_resolver(settings: DawkeepSettings) -> Resolver | None:
     """A resolver bounded by `OUTBOUND_DNS_TIMEOUT_SECONDS`, built from `/etc/resolv.conf`.
 
     The platform resolver (`getaddrinfo`) takes no timeout, so a hostile DNS server could hold a

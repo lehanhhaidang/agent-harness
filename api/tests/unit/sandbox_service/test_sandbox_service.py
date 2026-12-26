@@ -108,7 +108,7 @@ def test_errors_show_the_models_own_code(pool) -> None:
     stderr = ran(pool, "1 / 0").stderr
 
     assert "ZeroDivisionError" in stderr
-    assert "_harness_result" not in stderr
+    assert "_dawkeep_result" not in stderr
 
 
 def body(code: str = "1 + 1") -> dict:

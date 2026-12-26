@@ -218,7 +218,7 @@ class NewDocument:
     file: StoredFile
     name: str
     created_by: AccountId | None
-    """None for documents the harness adds itself (the Setup Agent's guide)."""
+    """None for documents Dawkeep adds itself (the Setup Agent's guide)."""
     status: DocumentStatus = DocumentStatus.QUEUED
     """`PENDING` when uploaded without starting indexing immediately."""
 

@@ -281,11 +281,11 @@ def _workflows(session: Session, workspace_id: WorkspaceId, alias: str) -> Itera
 
 
 def names_model(value: Any, alias: str) -> bool:
-    """Whether saved JSON pairs the harness provider with the alias, as `provider`/`model` or `rerank_provider`/..."""
+    """Whether saved JSON pairs the managed provider with the alias, as `provider`/`model` or `rerank_provider`/..."""
     if isinstance(value, Mapping):
         for key, item in value.items():
-            is_harness = item == MANAGED_PROVIDER and str(key).endswith("provider")
-            if is_harness and value.get(str(key).removesuffix("provider") + "model") == alias:
+            is_managed = item == MANAGED_PROVIDER and str(key).endswith("provider")
+            if is_managed and value.get(str(key).removesuffix("provider") + "model") == alias:
                 return True
         return any(names_model(item, alias) for item in value.values())
     if isinstance(value, Sequence) and not isinstance(value, str | bytes):

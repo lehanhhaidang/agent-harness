@@ -137,8 +137,8 @@ function SetupAgentChat({ open, onClose }: { open: boolean; onClose: () => void 
 
   useEffect(() => {
     const element = container.current;
-    if (!opened || !loaded || !element || !deploymentId || !appCode || !window.HarnessChat) return;
-    const widget = window.HarnessChat.init({
+    if (!opened || !loaded || !element || !deploymentId || !appCode || !window.Dawkeep) return;
+    const widget = window.Dawkeep.init({
       appCode,
       container: element,
       getSession: async () => {
@@ -154,7 +154,7 @@ function SetupAgentChat({ open, onClose }: { open: boolean; onClose: () => void 
     const onMessage = (event: MessageEvent) => {
       const frame = container.current?.querySelector("iframe");
       if (event.origin !== window.location.origin || event.source !== frame?.contentWindow) return;
-      if ((event.data as { type?: unknown } | null)?.type === "harness:close") onClose();
+      if ((event.data as { type?: unknown } | null)?.type === "dawkeep:close") onClose();
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

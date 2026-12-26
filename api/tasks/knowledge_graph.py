@@ -9,7 +9,7 @@ from extensions.celery_setup import task_services
 from libs.caller import WorkspaceId
 from services.knowledge.contracts import KnowledgeBaseId
 from services.knowledge_graph.contracts import GraphEngineError, SyncOutcome
-from tasks.base import HarnessTask
+from tasks.base import DawkeepTask
 
 BUSY_RETRY_SECONDS = 60
 MAX_BUSY_RETRIES = 24 * 60
@@ -17,7 +17,7 @@ FAILURE_RETRY_SECONDS = 300
 MAX_FAILURE_RETRIES = 5
 
 
-@shared_task(base=HarnessTask, bind=True, name=TASK_SYNC_GRAPH, max_retries=MAX_BUSY_RETRIES + MAX_FAILURE_RETRIES)
+@shared_task(base=DawkeepTask, bind=True, name=TASK_SYNC_GRAPH, max_retries=MAX_BUSY_RETRIES + MAX_FAILURE_RETRIES)
 def sync_graph(self: Task, workspace_id: str, knowledge_base_id: str, *, failures: int = 0) -> str:
     graphs = task_services().knowledge_graphs
     ids = (WorkspaceId(UUID(workspace_id)), KnowledgeBaseId(UUID(knowledge_base_id)))

@@ -15,7 +15,7 @@ from tests.integration.controllers.test_widget_chat import add_widget
 
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 ISSUER = "https://portal.acme.example"
-AUDIENCE = "harness-chat"
+AUDIENCE = "dawkeep-chat"
 
 
 def _keypair() -> tuple[ec.EllipticCurvePrivateKey, dict[str, Any]]:

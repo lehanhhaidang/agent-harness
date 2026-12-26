@@ -1,6 +1,6 @@
 """Resolve the master key: the configured one, or a generated key kept in a file.
 
-With HARNESS_SECRET_KEY empty, the first process to start generates a random
+With DAWKEEP_SECRET_KEY empty, the first process to start generates a random
 key and links it into place atomically; every later start, and every other
 process sharing the file, reads that key back. Losing the file makes stored
 provider credentials unreadable, so it is backed up with the database.
@@ -10,7 +10,7 @@ import os
 import secrets
 from pathlib import Path
 
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from configs.security import MIN_SECRET_KEY_LENGTH
 
 KEY_BYTES = 48
@@ -21,10 +21,23 @@ class SecretKeyUnavailableError(RuntimeError):
     """No key is configured and none can be read from or written to the key file."""
 
 
-def resolve_secret_key(settings: HarnessSettings) -> str:
+def resolve_secret_key(settings: DawkeepSettings) -> str:
+    if settings.DAWKEEP_SECRET_KEY is not None:
+        return settings.DAWKEEP_SECRET_KEY.get_secret_value()
+    _refuse_old_names(settings)
+    return _load_or_create(Path(settings.DAWKEEP_SECRET_KEY_FILE))
+
+
+def _refuse_old_names(settings: DawkeepSettings) -> None:
+    """An install from before the rename would otherwise start with another key and lose its credentials."""
     if settings.HARNESS_SECRET_KEY is not None:
-        return settings.HARNESS_SECRET_KEY.get_secret_value()
-    return _load_or_create(Path(settings.HARNESS_SECRET_KEY_FILE))
+        old = "HARNESS_SECRET_KEY"
+    elif settings.HARNESS_SECRET_KEY_FILE is not None and "DAWKEEP_SECRET_KEY_FILE" not in settings.model_fields_set:
+        old = "HARNESS_SECRET_KEY_FILE"
+    else:
+        return
+    new = old.replace("HARNESS", "DAWKEEP")
+    raise SecretKeyUnavailableError(f"{old} is now called {new}. Rename it in your .env and keep the same value.")
 
 
 def _load_or_create(path: Path) -> str:
@@ -36,8 +49,8 @@ def _load_or_create(path: Path) -> str:
             return _load(path)
     except OSError as error:
         raise SecretKeyUnavailableError(
-            f"HARNESS_SECRET_KEY is not set and {path} cannot be read or created. "
-            "Set HARNESS_SECRET_KEY or make the key file's directory writable."
+            f"DAWKEEP_SECRET_KEY is not set and {path} cannot be read or created. "
+            "Set DAWKEEP_SECRET_KEY or make the key file's directory writable."
         ) from error
 
 

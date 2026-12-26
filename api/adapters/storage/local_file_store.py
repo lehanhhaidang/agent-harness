@@ -1,4 +1,4 @@
-"""`FileStore` on a local directory (the `harness-storage` volume in Docker).
+"""`FileStore` on a local directory (the `dawkeep_storage` volume in Docker).
 
 Invariant: every path this adapter touches is inside `root`. Keys are checked before use:
 absolute keys, `..` segments, and anything that resolves outside `root` raise `ValueError`.

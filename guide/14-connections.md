@@ -14,9 +14,9 @@ Sending from workflows works today (see "Sending from a workflow" below). Telegr
 ## Adding a Telegram bot
 
 1. In Telegram, open a chat with **@BotFather** and send `/newbot`. Choose a name and a username ending in `bot`. BotFather answers with a **token** such as `123456789:AA...`. For an existing bot, send `/token`.
-2. In Agent Harness, open **Connections** and click **Add connection**.
+2. In Dawkeep, open **Connections** and click **Add connection**.
 3. Choose **Telegram**, give the connection a name you will recognize (for example "News bot"), and paste the token.
-4. Click **Add connection**. Agent Harness asks Telegram who the token belongs to, then saves it. The row shows the bot's username, for example `@dang_news_bot`.
+4. Click **Add connection**. Dawkeep asks Telegram who the token belongs to, then saves it. The row shows the bot's username, for example `@dang_news_bot`.
 
 The token is stored encrypted and is never shown again in full. Anyone with the token controls the bot, so do not share it.
 
@@ -94,7 +94,7 @@ How it behaves:
 
 Google and X give no fixed key. You register an app of your own with them once, then sign in.
 
-1. The operator sets `PUBLIC_URL`, the address people open Agent Harness at.
+1. The operator sets `PUBLIC_URL`, the address people open Dawkeep at.
 2. In **Connections > HTTP credentials > Add credential**, choose **Sign in with an account (OAuth2)**, then **Google** or **X**. The form shows a **redirect address**.
 3. Register an app with the service and enter that redirect address there:
    - **Google:** in Google Cloud Console, turn on the APIs you need (Google Sheets, Google Drive, Gmail), set up the consent screen, and create an OAuth client of the type **Web application**. While the consent screen is in testing, add your account as a test user; Google then ends the sign-in after 7 days.

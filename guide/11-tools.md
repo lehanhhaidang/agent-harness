@@ -11,7 +11,7 @@ A tool works in an agent only after two steps:
 
 The **Tools** page has one tab per source.
 
-- **Built-in:** tools that ship with Agent Harness, such as time, web pages, web search, Wikipedia, calculation, email, and **Ask the user**. Some need credentials first: click **Configure**, fill in the form, and click **Check connection**.
+- **Built-in:** tools that ship with Dawkeep, such as time, web pages, web search, Wikipedia, calculation, email, and **Ask the user**. Some need credentials first: click **Configure**, fill in the form, and click **Check connection**.
 - **MCP servers:** outside servers that offer tools (see below).
 - **APIs:** your own HTTP APIs.
   - **Import OpenAPI** reads an OpenAPI document from a URL, a file, or pasted text. Keep the operations you need; each becomes a tool.
@@ -49,8 +49,8 @@ On **Tools**, open **MCP servers** and click **Add app**. The app becomes an MCP
 
 - Agents act as the account that signed in, or as the owner of the token. Prefer an account that sees only what agents should see.
 - Signing in needs `PUBLIC_URL` to be set by the operator.
-- Some Google actions ask for a confirmation that Agent Harness cannot show. The app uses Google's address for such clients, which leaves those tools out.
-- **Slack** is not in the list: its documentation does not confirm that it supports the sign-in Agent Harness requires. To try it, use **Add server** with `https://mcp.slack.com/mcp`, OAuth, and the client ID, secret, and scopes of your internal Slack app.
+- Some Google actions ask for a confirmation that Dawkeep cannot show. The app uses Google's address for such clients, which leaves those tools out.
+- **Slack** is not in the list: its documentation does not confirm that it supports the sign-in Dawkeep requires. To try it, use **Add server** with `https://mcp.slack.com/mcp`, OAuth, and the client ID, secret, and scopes of your internal Slack app.
 
 For any other app, use **Add server**. **Scopes** there is optional; fill it in when the vendor lists the scopes to ask for.
 

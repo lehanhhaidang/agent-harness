@@ -10,7 +10,7 @@ An **API** deployment lets one of your servers send questions to an agent and ge
    - **Identity:** who the end user is.
      - **Server key:** your server calls as itself. It may name its own user with `external_user_id`, for example a Telegram chat id, so each user keeps their own history.
      - **Verified user token:** each request also carries a token for the end user, signed by your server like a widget's user token (see [05-website-widget.md](05-website-widget.md)).
-3. Copy the key (`harness_sk_…`) right away. It is shown only once. Store it on your server, for example in the `HARNESS_API_KEY` environment variable.
+3. Copy the key (`dawkeep_sk_…`) right away. It is shown only once. Store it on your server, for example in the `DAWKEEP_API_KEY` environment variable.
 4. On **Connect**, copy the ready-made **curl**, **Node.js**, or **Python** example.
 
 Each API deployment can have up to 10 keys. The key list shows when each was last used.
@@ -22,7 +22,7 @@ Each API deployment can have up to 10 keys. The key list shows when each was las
 
 *For your developer.*
 
-`POST /v1/chat/messages` with the header `Authorization: Bearer harness_sk_…` and a JSON body:
+`POST /v1/chat/messages` with the header `Authorization: Bearer dawkeep_sk_…` and a JSON body:
 
 ```json
 { "query": "What are your opening hours?", "external_user_id": "tg-123", "conversation_id": "latest" }
@@ -32,7 +32,7 @@ Each API deployment can have up to 10 keys. The key list shows when each was las
 - `conversation_id`: `"latest"` continues the user's latest conversation, an id continues that conversation, and leaving it out starts a new one.
 - `response_mode`: `"blocking"` (default) waits and returns JSON with `answer`, `sources`, `usage`, and `conversation_id`. `"streaming"` returns the answer as it is written, as server-sent events.
 - `sources`: the documents the answer cites. A source with `position` 1 belongs to the `[1]` in the answer. To get answers without these marks, turn off **Show the sources under answers in the widget** in the agent's **Knowledge** page.
-- With **Verified user token**, also send the user's token in the `X-Harness-User-Token` header.
+- With **Verified user token**, also send the user's token in the `X-Dawkeep-User-Token` header.
 
 `GET /v1/conversations` lists the user's conversations, and `GET /v1/runs/{run_id}` reads an answer later.
 
@@ -62,7 +62,3 @@ A key can also start workflows, from your server or from an AI tool that speaks 
 - A wrong, revoked, or missing key returns `401`.
 - Each key may send 60 messages per minute by default. Change it on the deployment's **Limits** tab (**Messages per API key per minute**). Too many requests return `429` with a `Retry-After` header.
 - Model errors return an error `code` and a matching HTTP status.
-
-## Example: Telegram through n8n
-
-An importable n8n workflow that receives Telegram messages, asks the agent through this API, and replies on Telegram is in the Agent Harness repository under `docs/examples/n8n-telegram`.

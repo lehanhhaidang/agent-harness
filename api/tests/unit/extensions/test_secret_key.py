@@ -7,16 +7,16 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr
 
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from extensions.secret_key import SecretKeyUnavailableError, resolve_secret_key
 
 CONFIGURED = "c" * 40
 
 
-def settings(key_file: Path, key: str | None = None) -> HarnessSettings:
-    return HarnessSettings(
-        HARNESS_SECRET_KEY=SecretStr(key) if key else None,
-        HARNESS_SECRET_KEY_FILE=str(key_file),
+def settings(key_file: Path, key: str | None = None) -> DawkeepSettings:
+    return DawkeepSettings(
+        DAWKEEP_SECRET_KEY=SecretStr(key) if key else None,
+        DAWKEEP_SECRET_KEY_FILE=str(key_file),
         _env_file=None,
     )
 
@@ -62,3 +62,38 @@ def test_an_unwritable_location_is_reported(tmp_path: Path) -> None:
 
     with pytest.raises(SecretKeyUnavailableError):
         resolve_secret_key(settings(blocker / "secret_key"))
+
+
+@pytest.mark.parametrize(
+    ("old", "value", "new"),
+    [
+        ("HARNESS_SECRET_KEY", CONFIGURED, "DAWKEEP_SECRET_KEY"),
+        ("HARNESS_SECRET_KEY_FILE", "storage/key", "DAWKEEP_SECRET_KEY_FILE"),
+    ],
+)
+def test_only_an_old_name_refuses_to_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, old: str, value: str, new: str
+) -> None:
+    """Rename to Dawkeep (spec P6-16): starting with another key would make saved credentials unreadable."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("DAWKEEP_SECRET_KEY", raising=False)
+    monkeypatch.delenv("DAWKEEP_SECRET_KEY_FILE", raising=False)
+    monkeypatch.setenv(old, value)
+
+    with pytest.raises(SecretKeyUnavailableError, match=f"{old} is now called {new}") as refused:
+        resolve_secret_key(DawkeepSettings(_env_file=None))
+
+    assert value not in str(refused.value)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_an_old_name_next_to_the_new_one_is_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HARNESS_SECRET_KEY", "o" * 40)
+
+    assert resolve_secret_key(settings(tmp_path / "secret_key", CONFIGURED)) == CONFIGURED
+
+
+def test_an_empty_old_name_is_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HARNESS_SECRET_KEY", "")
+
+    assert len(resolve_secret_key(settings(tmp_path / "secret_key"))) >= 32

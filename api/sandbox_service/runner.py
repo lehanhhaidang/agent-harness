@@ -21,7 +21,7 @@ from pydantic_monty import (
     ResourceLimits,
 )
 
-RESULT_NAME = "_harness_result"
+RESULT_NAME = "_dawkeep_result"
 TIMEOUT = "sandbox_timeout"
 MEMORY = "sandbox_memory"
 OUTPUT_LIMIT = "sandbox_output_limit"

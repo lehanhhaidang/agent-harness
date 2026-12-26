@@ -1,9 +1,9 @@
 """Development host site: a test page that embeds the chat widget.
 
-For local testing only. It plays the "other project" that embeds the harness:
+For local testing only. It plays the "other project" that embeds Dawkeep:
 
 - `GET /` is a page with a small form (app code, site key, visitor) that embeds
-  the widget through the harness loader, as an anonymous visitor or as a
+  the widget through the Dawkeep loader, as an anonymous visitor or as a
   signed-in user.
 - `GET /token?sub=...&roles=a,b&name=...` signs a short-lived ES256 host token,
   as the host site's backend would. It signs any claims it is asked for, so it
@@ -17,7 +17,7 @@ For local testing only. It plays the "other project" that embeds the harness:
 The key pair is created at startup, so tokens from an earlier run stop
 verifying after a restart. Settings come from the environment:
 
-- `HARNESS_URL`: where the browser loads the harness (default `http://localhost:3000`).
+- `DAWKEEP_URL`: where the browser loads Dawkeep (default `http://localhost:3000`).
 - `DEVHOST_ISSUER`, `DEVHOST_AUDIENCE`: the token's `iss` and `aud`, to match the app's JWT settings.
 - `DEVHOST_PORT`: the port to listen on (default 8080).
 """
@@ -34,9 +34,9 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.algorithms import ECAlgorithm
 
-HARNESS_URL = os.environ.get("HARNESS_URL", "http://localhost:3000").rstrip("/")
+DAWKEEP_URL = os.environ.get("DAWKEEP_URL", "http://localhost:3000").rstrip("/")
 ISSUER = os.environ.get("DEVHOST_ISSUER", "http://localhost:8080")
-AUDIENCE = os.environ.get("DEVHOST_AUDIENCE", "agent-harness")
+AUDIENCE = os.environ.get("DEVHOST_AUDIENCE", "dawkeep")
 PORT = int(os.environ.get("DEVHOST_PORT", "8080"))
 TOKEN_SECONDS = 300
 
@@ -116,11 +116,11 @@ def page(query: dict[str, list[str]]) -> str:
   </form>
   <script>document.getElementById("origin").textContent = location.origin;</script>
   <script id="config" type="application/json">{config_json}</script>
-  <script src="{html.escape(HARNESS_URL, quote=True)}/embed.js"></script>
+  <script src="{html.escape(DAWKEEP_URL, quote=True)}/embed.js"></script>
   <script>
     const config = JSON.parse(document.getElementById("config").textContent);
     if (config.appCode) {{
-      HarnessChat.init({{
+      Dawkeep.init({{
         appCode: config.appCode,
         siteKey: config.siteKey,
         getHostToken: config.signedIn
@@ -160,5 +160,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Dev host page on http://localhost:{PORT} (harness at {HARNESS_URL}, kid {KEY_ID})", flush=True)
+    print(f"Dev host page on http://localhost:{PORT} (Dawkeep at {DAWKEEP_URL}, kid {KEY_ID})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

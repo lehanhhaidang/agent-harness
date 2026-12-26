@@ -84,7 +84,7 @@ from adapters.workflows.steps import (
     RetrievalWorkflowKnowledge,
     ServiceWorkflowTools,
 )
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from extensions.database import build_engine, build_session_factory
 from extensions.outbound import build_outbound_policy, build_resolver
 from extensions.redis_setup import build_async_redis, build_redis
@@ -379,7 +379,7 @@ class ApplicationServices:
 
 
 def build_application_services(  # noqa: PLR0915 - the composition root wires every slice in one place
-    settings: HarnessSettings,
+    settings: DawkeepSettings,
 ) -> ApplicationServices:
     master_key = resolve_secret_key(settings)
     engine = build_engine(settings.SQLALCHEMY_DATABASE_URI)
@@ -889,7 +889,7 @@ class _EvaluationSlice:
 
 
 def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the evaluation slice
-    settings: HarnessSettings,
+    settings: DawkeepSettings,
     limits: Callable[[], SystemLimits],
     session_factory: sessionmaker[Session],
     redis: Redis,
@@ -930,7 +930,7 @@ class _GenerationSlice:
 
 
 def _generation_slice(  # noqa: PLR0913 - composition root helper wiring the generation of question sets
-    settings: HarnessSettings,
+    settings: DawkeepSettings,
     limits: Callable[[], SystemLimits],
     session_factory: sessionmaker[Session],
     redis: Redis,
@@ -969,7 +969,7 @@ def _generation_slice(  # noqa: PLR0913 - composition root helper wiring the gen
 
 
 def _knowledge_graphs(  # noqa: PLR0913 - composition root helper wiring the knowledge graph slice
-    settings: HarnessSettings,
+    settings: DawkeepSettings,
     session_factory: sessionmaker[Session],
     redis: Redis,
     knowledge_store: SqlKnowledgeStore,
@@ -995,7 +995,7 @@ def _knowledge_graphs(  # noqa: PLR0913 - composition root helper wiring the kno
 
 
 def _channel_slice(  # noqa: PLR0913 - composition root helper wiring the channels slice
-    settings: HarnessSettings,
+    settings: DawkeepSettings,
     limits: Callable[[], SystemLimits],
     session_factory: sessionmaker[Session],
     redis: Redis,
@@ -1044,7 +1044,7 @@ def _channel_slice(  # noqa: PLR0913 - composition root helper wiring the channe
 
 def _setup_agent_service(  # noqa: PLR0913 - the stores the Setup Agent is installed through
     session_factory: sessionmaker[Session],
-    settings: HarnessSettings,
+    settings: DawkeepSettings,
     providers: ProviderService,
     tools: ToolService,
     files: FileService,
@@ -1098,7 +1098,7 @@ def _admin_tool_service(
     )
 
 
-def _optional_readers(settings: HarnessSettings) -> OptionalReaders:
+def _optional_readers(settings: DawkeepSettings) -> OptionalReaders:
     def secret(value: SecretStr | None) -> str | None:
         return value.get_secret_value() if value is not None else None
 
@@ -1115,7 +1115,7 @@ def _optional_readers(settings: HarnessSettings) -> OptionalReaders:
     )
 
 
-def _run_limits(settings: HarnessSettings, limits: Callable[[], SystemLimits]) -> RunLimits:
+def _run_limits(settings: DawkeepSettings, limits: Callable[[], SystemLimits]) -> RunLimits:
     return RunLimits(
         max_items=settings.WORKFLOW_MAX_FOR_EACH_ITEMS,
         max_body_bytes=settings.WORKFLOW_MAX_PAYLOAD_MB * 1024 * 1024,
@@ -1133,7 +1133,7 @@ def _run_limits(settings: HarnessSettings, limits: Callable[[], SystemLimits]) -
 
 @dataclass(frozen=True, slots=True)
 class WorkflowParts:
-    """What workflows reuse from the rest of the harness."""
+    """What workflows reuse from the rest of Dawkeep."""
 
     files: FileService
     app_store: SqlAppStore
@@ -1173,7 +1173,7 @@ class WorkflowSlice:
 
 
 def _workflow_slice(
-    settings: HarnessSettings,
+    settings: DawkeepSettings,
     session_factory: sessionmaker[Session],
     redis: Redis,
     parts: WorkflowParts,

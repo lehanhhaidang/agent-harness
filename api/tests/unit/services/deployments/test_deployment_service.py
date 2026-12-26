@@ -197,7 +197,7 @@ def _build_fixture() -> tuple[DeploymentService, ec.EllipticCurvePrivateKey, str
         allowed_origins=("https://host.example",),
         anonymous_enabled=False,
         jwt_issuer="https://host.example",
-        jwt_audience="harness",
+        jwt_audience="dawkeep",
         jwks_url=None,
         signing_keys=(key_record,),
         created_at=NOW,
@@ -223,7 +223,7 @@ def test_verify_token_reports_a_valid_token() -> None:
     token = jwt.encode(
         {
             "iss": "https://host.example",
-            "aud": "harness",
+            "aud": "dawkeep",
             "sub": "user-9",
             "exp": int((NOW + timedelta(minutes=10)).timestamp()),
             "name": "Linh",
@@ -249,7 +249,7 @@ def test_verify_token_still_evaluates_claims_when_sample_token_is_expired() -> N
     expired_token = jwt.encode(
         {
             "iss": "https://host.example",
-            "aud": ["other", "harness"],
+            "aud": ["other", "dawkeep"],
             "sub": "user-9",
             "exp": int((NOW - timedelta(minutes=5)).timestamp()),
         },

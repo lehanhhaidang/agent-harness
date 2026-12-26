@@ -31,6 +31,13 @@ describe("locales", () => {
     expect(variables(resources[language])).toEqual(variables(resources.en));
   });
 
+  it.each(supportedLanguages)(
+    "%s does not name the project as it was called before",
+    (language) => {
+      expect(JSON.stringify(resources[language])).not.toMatch(/harness/i);
+    },
+  );
+
   it("translates every OpenAPI AuditAction", () => {
     const keys = new Set(Object.keys(resources.en.common.audit.actions));
     for (const action of zAuditAction.options) {

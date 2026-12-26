@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import create_app
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from controllers.body_limits import MB
 
 UPLOADS = {
@@ -20,7 +20,7 @@ ID = "00000000-0000-7000-8000-000000000001"
 
 @pytest.fixture(scope="module")
 def client() -> TestClient:
-    settings = HarnessSettings(HARNESS_SECRET_KEY="test-secret-key-that-is-long-enough-0001", _env_file=None)
+    settings = DawkeepSettings(DAWKEEP_SECRET_KEY="test-secret-key-that-is-long-enough-0001", _env_file=None)
     return TestClient(create_app(settings), raise_server_exceptions=False)
 
 

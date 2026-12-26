@@ -5,10 +5,10 @@ Start a worker with:
 (On Windows, run workers in Docker; Celery does not support Windows.)
 """
 
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from extensions.celery_setup import build_celery
 from extensions.logging_setup import configure_logging
 
-settings = HarnessSettings()
+settings = DawkeepSettings()
 configure_logging(settings.LOG_LEVEL)
 celery = build_celery(settings)

@@ -1,7 +1,7 @@
 """Plugin catalogs: built-in model, embedding, tool, and code sandbox plugins plus any installed through entry points.
 
-A third-party package registers a plugin under the entry-point group `agent_harness.plugins.model`,
-`agent_harness.plugins.embedding`, `agent_harness.plugins.tool`, or `agent_harness.plugins.code_sandbox`;
+A third-party package registers a plugin under the entry-point group `dawkeep.plugins.model`,
+`dawkeep.plugins.embedding`, `dawkeep.plugins.tool`, or `dawkeep.plugins.code_sandbox`;
 the entry point must resolve to a zero-argument callable (usually the plugin class) that returns the plugin.
 Third-party plugins are not handed the guarded outbound client, so they must only call fixed endpoints.
 """
@@ -45,11 +45,11 @@ from services.retrieval.contracts import RerankPlugin
 from services.sandbox.contracts import CodeSandbox, UnknownSandboxProviderError
 from services.tools.contracts import ToolPlugin, UnknownToolError, UnknownToolPluginError
 
-MODEL_ENTRY_POINT_GROUP = "agent_harness.plugins.model"
-EMBEDDING_ENTRY_POINT_GROUP = "agent_harness.plugins.embedding"
-RERANK_ENTRY_POINT_GROUP = "agent_harness.plugins.rerank"
-TOOL_ENTRY_POINT_GROUP = "agent_harness.plugins.tool"
-CODE_SANDBOX_ENTRY_POINT_GROUP = "agent_harness.plugins.code_sandbox"
+MODEL_ENTRY_POINT_GROUP = "dawkeep.plugins.model"
+EMBEDDING_ENTRY_POINT_GROUP = "dawkeep.plugins.embedding"
+RERANK_ENTRY_POINT_GROUP = "dawkeep.plugins.rerank"
+TOOL_ENTRY_POINT_GROUP = "dawkeep.plugins.tool"
+CODE_SANDBOX_ENTRY_POINT_GROUP = "dawkeep.plugins.code_sandbox"
 
 
 class PluginCatalog:

@@ -70,7 +70,7 @@ A tool, or the model through `ask_user`, may ask the person chatting to confirm,
 
 - `{"action": "accept"}` for `confirm`; `{"action": "accept", "content": {"choice": ["<option id>", …]}}` for `choose`; `{"action": "accept", "content": {<field>: <value>, …}}` for `form`;
 - `{"action": "decline"}` to say no, `{"action": "cancel"}` to dismiss it. Nobody answering in time counts as `cancel`.
-- A form field with `format: "secret"` is entered in a separate dialog, never as a chat message, and posted with the other values. The value goes to the harness at once and is shown nowhere again; the answer reads `"provided"`. Answering a form with a secret field needs a signed-in end user.
+- A form field with `format: "secret"` is entered in a separate dialog, never as a chat message, and posted with the other values. The value goes to Dawkeep at once and is shown nowhere again; the answer reads `"provided"`. Answering a form with a secret field needs a signed-in end user.
 - An answer that does not fit gets `422 invalid_input` with `field` and `rule`, and the question stays open. The same endpoint also decides an approval meant for the end user: `accept` approves, `decline` rejects.
 - Conversation history returns each message's answered `questions`.
 

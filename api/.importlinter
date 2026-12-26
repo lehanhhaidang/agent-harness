@@ -127,7 +127,7 @@ ignore_imports =
     adapters.evaluation.ragas.wrappers -> ragas
 
 [importlinter:contract:sandbox-process-boundary]
-name = The sandbox process shares no code with the harness, so it never loads its settings or secrets (spec P3-05)
+name = The sandbox process shares no code with Dawkeep, so it never loads its settings or secrets (spec P3-05)
 type = forbidden
 source_modules =
     sandbox_service

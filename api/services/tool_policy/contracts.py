@@ -1,6 +1,6 @@
 """Records, ports, and errors of the tool policy slice (spec P3-06).
 
-Invariant (the harness's central one, for tools): a run is given only tools an admin attached to its app and did
+Invariant (Dawkeep's central one, for tools): a run is given only tools an admin attached to its app and did
 not block.
 """
 

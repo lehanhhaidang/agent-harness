@@ -291,7 +291,7 @@ def test_mcp_reads_a_slow_run_later(on: Setting, monkeypatch: pytest.MonkeyPatch
 
 def test_mcp_refuses_browsers_and_bad_keys(on: Setting) -> None:
     page = on.mcp("tools/list", {"Origin": "https://evil.example"})
-    wrong = on.mcp("tools/list", {"Authorization": "Bearer harness_sk_no"})
+    wrong = on.mcp("tools/list", {"Authorization": "Bearer dawkeep_sk_no"})
 
     assert (page.status_code, page.json()["code"]) == (403, "origin_not_allowed")
     assert (wrong.status_code, wrong.headers["WWW-Authenticate"]) == (401, "Bearer")

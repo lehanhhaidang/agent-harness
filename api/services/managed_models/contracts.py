@@ -1,6 +1,6 @@
 """Records, ports, and errors of lent models.
 
-A workspace stores `provider="harness"` and `model=<alias>`. Which key and real model stand behind an alias is
+A workspace stores `provider="dawkeep"` and `model=<alias>`. Which key and real model stand behind an alias is
 looked up at every call, so the system admin can change them without touching an agent, and the workspace never
 learns them.
 """
@@ -179,7 +179,7 @@ def require_lent(
     kind: ManagedModelKind,
     choice: tuple[str | None, str | None],
 ) -> None:
-    """Raises `ModelNotAvailableError` when the choice is the harness provider with a model it does not lend."""
+    """Raises `ModelNotAvailableError` when the choice is the managed provider with a model it does not lend."""
     provider, model = choice
     if provider != MANAGED_PROVIDER:
         return

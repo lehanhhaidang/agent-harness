@@ -3,6 +3,7 @@ import "../globals.css";
 import type { ReactNode } from "react";
 
 import { fallbackLanguage } from "@/shared/i18n";
+import { MOVE_OLD_STORAGE_SCRIPT } from "@/shared/storage";
 
 import { WidgetProviders } from "./providers";
 
@@ -18,6 +19,7 @@ export default function WidgetLayout({ children }: { children: ReactNode }) {
       className="h-full overflow-hidden [scrollbar-gutter:auto]"
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: MOVE_OLD_STORAGE_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SAME_ORIGIN_THEME_SCRIPT }} />
       </head>
       <body className="h-full overflow-hidden">

@@ -7,7 +7,7 @@ How a host page embeds the chat widget and how the two talk.
 ```html
 <script src="https://chat.example.com/embed.js"></script>
 <script>
-  HarnessChat.init({
+  Dawkeep.init({
     appCode: "6u71KdafzPrT",          // from the Admin UI
     siteKey: "pk_…",                  // anonymous visitors (optional)
     getHostToken: () => fetch("/chat-token").then((r) => r.text()), // signed-in visitors (optional)
@@ -33,12 +33,12 @@ How a host page embeds the chat widget and how the two talk.
 ## Origin checks
 
 1. **Framing.** The widget page's `frame-ancestors` lists only the app's allowed origins (`'none'` when there are none or the app is unknown). The browser refuses to render the widget anywhere else.
-2. **Messages.** Both sides check every message: the loader accepts only messages from the iframe's window on the harness origin; the widget accepts only messages from its parent window on an allowed origin. Both send with an explicit `targetOrigin`, never `"*"`, accept only allowlisted types, and validate payloads.
+2. **Messages.** Both sides check every message: the loader accepts only messages from the iframe's window on the Dawkeep origin; the widget accepts only messages from its parent window on an allowed origin. Both send with an explicit `targetOrigin`, never `"*"`, accept only allowlisted types, and validate payloads.
 3. **Anonymous admission.** The widget sends the host origin it saw in the handshake with `POST /widget/api/session/anonymous`; the API refuses origins that are not allowed (`origin_not_allowed`). The site key is public, so this check together with the framing policy keeps it from working on other sites' embeds. A script calling the API directly can claim any origin; anonymous access is for public content only.
 
 ## Messages
 
-Every type starts with `harness:`.
+Every type starts with `dawkeep:`.
 
 | Type | Direction | Payload |
 |---|---|---|

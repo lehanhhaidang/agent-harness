@@ -35,7 +35,7 @@ class InputKind(StrEnum):
 
 
 class InputAsker(StrEnum):
-    """Who raised an input request: the tool policy (an approval), a harness tool, or the model (`ask_user`)."""
+    """Who raised an input request: the tool policy (an approval), a built-in tool, or the model (`ask_user`)."""
 
     POLICY = "policy"
     TOOL = "tool"

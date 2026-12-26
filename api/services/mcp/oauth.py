@@ -39,7 +39,7 @@ from services.mcp.contracts import (
 )
 from services.mcp.service import secret_method, url_hash
 
-CLIENT_NAME = "Agent Harness"
+CLIENT_NAME = "Dawkeep"
 CALLBACK_PATH = "/console/api/mcp-servers/oauth/callback"
 CLIENT_METADATA_PATH = "/console/api/mcp/oauth/client-metadata.json"
 

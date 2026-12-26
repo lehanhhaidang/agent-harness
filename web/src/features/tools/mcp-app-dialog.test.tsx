@@ -46,7 +46,7 @@ const drive: McpAppResponse = {
   needs_client: true,
   scope: "files offline_access",
 };
-const CALLBACK = "https://harness.example.com/callback";
+const CALLBACK = "https://dawkeep.example.com/callback";
 
 function open(only: McpAppResponse, callback_url: string | null = CALLBACK) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });

@@ -1,14 +1,14 @@
 <div align="center">
 
-# Agent Harness
+# Dawkeep
 
 **Build AI agents, run them on your own server, and keep a person in charge.**
 
 Give an agent your documents and your tools, then let people reach it on your website, in Telegram or Discord, or through an API.
 Draw the fixed parts of a job as a workflow, and let the agent handle the parts that need judgment.
 
-[![CI (api)](https://github.com/lehanhhaidang/agent-harness/actions/workflows/ci-api.yml/badge.svg?branch=develop)](https://github.com/lehanhhaidang/agent-harness/actions/workflows/ci-api.yml)
-[![CI (web)](https://github.com/lehanhhaidang/agent-harness/actions/workflows/ci-web.yml/badge.svg?branch=develop)](https://github.com/lehanhhaidang/agent-harness/actions/workflows/ci-web.yml)
+[![CI (api)](https://github.com/lehanhhaidang/dawkeep/actions/workflows/ci-api.yml/badge.svg?branch=develop)](https://github.com/lehanhhaidang/dawkeep/actions/workflows/ci-api.yml)
+[![CI (web)](https://github.com/lehanhhaidang/dawkeep/actions/workflows/ci-web.yml/badge.svg?branch=develop)](https://github.com/lehanhhaidang/dawkeep/actions/workflows/ci-web.yml)
 
 [Quick start](#quick-start) · [What it does](#what-it-does) · [How it works](#how-it-works) · [User guide](guide/README.md) · [Modules](docs/modules/README.md)
 
@@ -62,8 +62,8 @@ Give the agent a list of questions and let another model score the answers. Comp
 You need Docker with Compose, and an API key of OpenAI, OpenRouter, or another OpenAI-compatible service.
 
 ```bash
-git clone https://github.com/lehanhhaidang/agent-harness.git
-cd agent-harness/docker
+git clone https://github.com/lehanhhaidang/dawkeep.git
+cd dawkeep/docker
 cp .env.example .env      # set DB_PASSWORD and REDIS_PASSWORD; leave the rest for now
 docker compose up -d --build
 ```
@@ -77,7 +77,7 @@ Open <http://localhost:3000>, then:
 The [user guide](guide/README.md) covers every page of the Admin UI.
 
 > [!IMPORTANT]
-> The first start creates a master key and keeps it in the `harness-storage` volume. Back that volume up together with the database: without the key, saved provider keys cannot be read.
+> The first start creates a master key and keeps it in the `dawkeep_storage` volume. Back that volume up together with the database: without the key, saved provider keys cannot be read.
 
 <details>
 <summary><b>Read scanned documents (OCR)</b></summary>
@@ -117,7 +117,7 @@ For scanned Vietnamese text, Unstructured gave the best results in our tests.
 ```html
 <script src="https://chat.example.com/embed.js"></script>
 <script>
-  HarnessChat.init({
+  Dawkeep.init({
     appCode: "6u71KdafzPrT",                                         // from the Admin UI
     siteKey: "pk_…",                                                 // anonymous visitors (optional)
     getHostToken: () => fetch("/chat-token").then((r) => r.text()), // signed-in visitors (optional)

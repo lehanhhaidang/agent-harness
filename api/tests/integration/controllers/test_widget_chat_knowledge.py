@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import create_app
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from extensions.application_services import ApplicationServices
 from libs.caller import WorkspaceId
 from models import Message
@@ -23,7 +23,7 @@ STAFF_TEXT = "Bảng lương nghỉ phép nội bộ chỉ dành cho nhân viên
 
 
 @pytest.fixture
-def client(integration_settings: HarnessSettings, tmp_path: Path) -> Iterator[TestClient]:
+def client(integration_settings: DawkeepSettings, tmp_path: Path) -> Iterator[TestClient]:
     settings = integration_settings.model_copy(update={"STORAGE_FILES_ROOT": str(tmp_path / "files")})
     with TestClient(create_app(settings)) as test_client:
         yield test_client

@@ -1,6 +1,6 @@
 # Access and Security
 
-Agent Harness keeps one rule everywhere: **an end user only gets answers and sources from the knowledge of the agent they talk to.**
+Dawkeep keeps one rule everywhere: **an end user only gets answers and sources from the knowledge of the agent they talk to.**
 
 ## Who can read which knowledge
 
@@ -39,7 +39,7 @@ Each deployment's **Limits** tab controls how fast people may chat. Leave a fiel
 
 When someone goes over a limit, the widget says "You're sending messages too fast. Try again in N seconds." and keeps their question in the box. The API answers `429` with a `Retry-After` header.
 
-*For the operator:* **Highest rate limits** in **Settings > Limits** cap what any deployment may set. The per-IP limit is only reliable when Agent Harness sits behind a reverse proxy (the usual HTTPS setup) and its API port is not published to the internet directly.
+*For the operator:* **Highest rate limits** in **Settings > Limits** cap what any deployment may set. The per-IP limit is only reliable when Dawkeep sits behind a reverse proxy (the usual HTTPS setup) and its API port is not published to the internet directly.
 
 ## Instructions hidden in documents
 
@@ -53,7 +53,7 @@ Agents, knowledge, tools, workflows, connections, members, and saved keys belong
 
 ## Keys and backups
 
-- Provider API keys and external connection keys are stored encrypted with the server's master key (`HARNESS_SECRET_KEY`).
-- If the master key was generated automatically, it lives in the `harness-storage` volume. Back up that volume together with the database.
+- Provider API keys and external connection keys are stored encrypted with the server's master key (`DAWKEEP_SECRET_KEY`).
+- If the master key was generated automatically, it lives in the `dawkeep_storage` volume. Back up that volume together with the database.
 - Never change or lose the master key after keys are saved: they could no longer be read, and would have to be entered again on **Model providers** and **External connections**.
-- Private signing keys and API keys are shown only once and are not stored by Agent Harness. If one is lost, generate or create a new one and remove the old one.
+- Private signing keys and API keys are shown only once and are not stored by Dawkeep. If one is lost, generate or create a new one and remove the old one.

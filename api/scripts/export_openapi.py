@@ -11,14 +11,14 @@ from pathlib import Path
 from pydantic import SecretStr
 
 from app import create_app
-from configs import HarnessSettings
+from configs import DawkeepSettings
 
 OUTPUT = Path(__file__).resolve().parents[1] / "openapi.json"
 PLACEHOLDER_SECRET = "openapi-export-placeholder-key-not-a-secret"
 
 
 def render_schema() -> str:
-    settings = HarnessSettings(HARNESS_SECRET_KEY=SecretStr(PLACEHOLDER_SECRET), _env_file=None)
+    settings = DawkeepSettings(DAWKEEP_SECRET_KEY=SecretStr(PLACEHOLDER_SECRET), _env_file=None)
     schema = create_app(settings).openapi()
     return json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 

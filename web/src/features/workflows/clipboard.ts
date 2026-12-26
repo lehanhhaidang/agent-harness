@@ -5,7 +5,7 @@ import { withInside } from "./containers";
 import { blockSize } from "./node-size";
 import { groupSpot, siblings } from "./placement";
 
-const KIND = "agent-harness/nodes";
+const KIND = "dawkeep/nodes";
 const VERSION = 1;
 
 export type Clip = { nodes: GraphNode[]; edges: GraphEdge[] };

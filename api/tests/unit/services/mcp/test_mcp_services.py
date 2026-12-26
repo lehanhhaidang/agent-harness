@@ -51,7 +51,7 @@ from tests.fakes.tools import AllowAll
 
 URL = "https://mcp.example.com/mcp"
 KEY = "crm-key-1234567890"
-PUBLIC = "https://harness.example.com"
+PUBLIC = "https://dawkeep.example.com"
 
 
 @dataclass

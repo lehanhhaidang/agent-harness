@@ -14,7 +14,7 @@ from adapters.queue.names import (
     TASK_APPROVALS_EXPIRE,
     TASK_WORKFLOW_TICK,
 )
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from extensions.application_services import ApplicationServices, build_application_services
 
 QUEUES = (DEFAULT_QUEUE,)
@@ -57,11 +57,11 @@ def task_services() -> ApplicationServices:
     return _ServiceHolder.services
 
 
-def init_task_services(settings: HarnessSettings) -> None:
+def init_task_services(settings: DawkeepSettings) -> None:
     _ServiceHolder.services = build_application_services(settings)
 
 
-def build_celery(settings: HarnessSettings) -> Celery:
+def build_celery(settings: DawkeepSettings) -> Celery:
     """Celery app with Redis as broker and result backend.
 
     Tasks are acknowledged after they finish and re-queued if a worker dies, so
