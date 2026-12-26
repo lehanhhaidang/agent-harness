@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from extensions.application_services import ApplicationServices
 from libs.caller import ChatCaller
 from services.chat.contracts import ConversationId, NewRun, Owner
-from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
+from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, let_app_reach, running_host
 from tests.integration.controllers.test_widget_chat import add_widget
 
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
@@ -52,6 +52,7 @@ def _seed_turn(
 
 
 def test_conversation_history_isolation_bumping_and_history_toggle(client: TestClient, host: HostIdentity) -> None:
+    let_app_reach(client, host)
     client.post("/console/api/setup", json=OWNER)
     client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
     csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}

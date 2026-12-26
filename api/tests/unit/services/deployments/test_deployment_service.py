@@ -17,6 +17,7 @@ from enums.accounts import WorkspaceRole
 from enums.channels import ChannelConnectionState, ChannelReceiveMode
 from enums.deployments import DeploymentKind, KeySource, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserCaller, EndUserId, WorkspaceId
+from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 from services.accounts.contracts import NewAccount
 from services.apps.contracts import AppNotFoundError
 from services.channels.contracts import ChannelDeploymentSettings, ConnectionId
@@ -207,7 +208,7 @@ def _build_fixture() -> tuple[DeploymentService, ec.EllipticCurvePrivateKey, str
         store=FakeDeploymentStore(dep),
         accounts=accounts,
         key_validator=PyJwkSigningKeyValidator(),
-        inspector=CompositeHostTokenVerifier(),
+        inspector=CompositeHostTokenVerifier(GuardedOutboundHttp(OutboundPolicy())),
         widget_tokens=JwtWidgetTokenCodec(b"s" * 32, 3600, lambda: NOW),
         clock=lambda: NOW,
         max_signing_keys=5,

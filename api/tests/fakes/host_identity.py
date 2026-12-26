@@ -8,10 +8,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import urlsplit
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi.testclient import TestClient
 from jwt.algorithms import ECAlgorithm
+
+from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 
 KEY_ID = "host-key-1"
 ISSUER = "https://host.example.com"
@@ -22,6 +26,9 @@ AUDIENCE = "agent-harness"
 class HostIdentity:
     private_key: ec.EllipticCurvePrivateKey
     jwks_url: str
+
+    def public_jwk(self) -> dict[str, Any]:
+        return json.loads(_jwks(self.private_key))["keys"][0]
 
     def sign(self, claims: dict[str, Any], *, kid: str = KEY_ID, expires_in: int = 300) -> str:
         now = datetime.now(UTC)
@@ -59,3 +66,14 @@ def running_host() -> Generator[HostIdentity]:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def reachable(url: str) -> GuardedOutboundHttp:
+    """The real guarded client, allowed to reach the port of this loopback server only."""
+    port = urlsplit(url).port or 80
+    return GuardedOutboundHttp(OutboundPolicy(allowed_ports=frozenset({port}), allowed_networks=("127.0.0.0/8",)))
+
+
+def let_app_reach(client: TestClient, host: HostIdentity) -> None:
+    """The app refuses private addresses, and the fake host is on one. Allows it for host sign-in only."""
+    client.app.state.services.widget.host_tokens.outbound = reachable(host.jwks_url)  # pyrefly: ignore[missing-attribute]

@@ -4,21 +4,29 @@ The algorithm is pinned to ES256 and the token header's `kid` is required. Stati
 configured on the deployment are checked in memory first; `jwks_url` is queried only when configured
 and `kid` is not among the static keys. The raw `EllipticCurvePublicKey` is passed to `jwt.decode`
 with `algorithms=["ES256"]` (avoiding `PyJWK` algorithm-binding pitfalls such as CVE-2026-48523).
+
+A workspace admin types `jwks_url`, so it is fetched like any other such address (spec P6-12): through the guarded
+outbound client, over https unless the operator allowed the network, and with a limit on size and on time.
+Invariant: slow or failing addresses never hold more than `JWKS_MAX_WAITING` of the API's threads.
 """
 
+import asyncio
 import json
 import threading
 import time
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, Protocol
+from urllib.parse import urlsplit
 
+import httpx
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePublicKey
-from jwt import PyJWKClient
+from jwt import PyJWKClient, PyJWKSet
 from jwt.algorithms import ECAlgorithm
-from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
+from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError, PyJWTError
 
 from enums.deployments import KeySource, TokenFailureReason
+from libs.outbound_http import OutboundHttp, OutboundNetworkCheck, OutboundRefusedError, blocked_by_policy
 from services.deployments.contracts import (
     SignatureCheckResult,
     SignatureFailed,
@@ -30,11 +38,15 @@ from services.widget.contracts import HostClaims, InvalidHostTokenError, PublicA
 ALGORITHMS = ["ES256"]
 LEEWAY_SECONDS = 30
 JWKS_CACHE_SECONDS = 300
-JWKS_TIMEOUT_SECONDS = 5
-# After the JWKS URL fails to answer, skip it for this long. PyJWKClient already limits refetches on an
-# unknown `kid` while the URL answers, but retries a failing URL on every request, each holding its lock
-# for up to the timeout, so anonymous traffic could tie up the API's threads.
+JWKS_FETCH_SECONDS = 5.0
+"""For one whole fetch: connecting, headers, and body. A limit per read would let a server drip forever."""
+JWKS_MAX_BYTES = 256 * 1024
 JWKS_FAILURE_BACKOFF_SECONDS = 30
+"""How long an address that failed is left alone. PyJWKClient limits refetches only while the address answers."""
+JWKS_MAX_WAITING = 10
+"""Sign-ins that may look up a remote key at once, of the 40 threads that serve the API's blocking endpoints."""
+JWKS_TURN_SECONDS = 0.25
+"""How long one more waits for its turn. Keys already fetched are found in far less."""
 ATTRIBUTE_CLAIMS = ("name", "email")
 
 
@@ -72,10 +84,86 @@ def _parse_header(
     return header
 
 
+class GuardedOutbound(OutboundHttp, OutboundNetworkCheck, Protocol):
+    """What fetching a key set needs of the guarded outbound client."""
+
+
+class _JwksBlockedError(PyJWKClientConnectionError):
+    """The address may not be fetched; nothing was sent."""
+
+
+class _GuardedJwkClient(PyJWKClient):
+    """Replaces how PyJWKClient fetches; its cache and key lookup stay.
+
+    PyJWKClient calls `fetch_data` with its lock held, so callers wait for one fetch. When that fails, those who
+    waited fail too instead of each fetching again.
+    """
+
+    def __init__(self, url: str, outbound: GuardedOutbound, monotonic: Callable[[], float]) -> None:
+        super().__init__(url, cache_keys=True, lifespan=JWKS_CACHE_SECONDS)
+        self._outbound = outbound
+        self._monotonic = monotonic
+        self._failure: tuple[float, type[PyJWKClientError]] | None = None
+
+    def fetch_data(self) -> PyJWKSet:
+        """Raises `_JwksBlockedError`, `PyJWKClientConnectionError`, or `PyJWKClientError` when it is no key set."""
+        if self._failure is not None:
+            failed_at, kind = self._failure
+            if self._monotonic() - failed_at < JWKS_FAILURE_BACKOFF_SECONDS:
+                raise kind("The JWKS URL failed a moment ago.")
+        try:
+            keys = _key_set(self._download())
+        except PyJWKClientError as error:
+            self._failure = (self._monotonic(), type(error))
+            raise
+        self._failure = None
+        return keys
+
+    def _download(self) -> bytes:
+        deadline = time.monotonic() + JWKS_FETCH_SECONDS
+        try:
+            if urlsplit(self.uri).scheme != "https" and not self._outbound.in_allowed_network(self.uri):
+                raise _JwksBlockedError("The JWKS URL must use https.")
+            # Only cancelling stops a server that drips its headers, so the fetch is async. Callers are blocking
+            # endpoints on their own threads, where no event loop runs.
+            return asyncio.run(self._get(deadline - time.monotonic()))
+        except (OutboundRefusedError, httpx.HTTPError, httpx.InvalidURL, OSError) as error:
+            if blocked_by_policy(error):
+                raise _JwksBlockedError("The JWKS URL is not allowed.") from error
+            raise PyJWKClientConnectionError("The JWKS URL could not be fetched.") from error
+
+    async def _get(self, seconds: float) -> bytes:
+        async with (
+            asyncio.timeout(seconds),
+            self._outbound.async_client() as client,
+            client.stream("GET", self.uri, headers={"Accept-Encoding": "identity"}, follow_redirects=False) as response,
+        ):
+            if response.status_code != httpx.codes.OK:
+                raise PyJWKClientConnectionError(f"The JWKS URL answered with status {response.status_code}.")
+            body = bytearray()
+            # Raw: a compressed answer could grow far past the limit while it is unpacked.
+            async for chunk in response.aiter_raw():
+                body += chunk
+                if len(body) > JWKS_MAX_BYTES:
+                    raise PyJWKClientConnectionError("The answer of the JWKS URL is too large.")
+            return bytes(body)
+
+
+def _key_set(body: bytes) -> PyJWKSet:
+    try:
+        data = json.loads(body)
+        if not isinstance(data, dict):
+            raise PyJWKClientError("The JWKS URL did not return a JSON object.")
+        return PyJWKSet.from_dict(data)
+    except (PyJWTError, ValueError, RecursionError) as error:
+        raise PyJWKClientError("The JWKS URL did not return a key set.") from error
+
+
 class CompositeHostTokenVerifier:
-    def __init__(self, monotonic: Callable[[], float] = time.monotonic) -> None:
-        self._clients: dict[str, PyJWKClient] = {}
-        self._failed_at: dict[str, float] = {}
+    def __init__(self, outbound: GuardedOutbound, monotonic: Callable[[], float] = time.monotonic) -> None:
+        self.outbound = outbound
+        self._clients: dict[str, _GuardedJwkClient] = {}
+        self._turns = threading.BoundedSemaphore(JWKS_MAX_WAITING)
         self._lock = threading.Lock()
         self._monotonic = monotonic
 
@@ -173,17 +261,18 @@ class CompositeHostTokenVerifier:
         self, token: str, header: TokenHeaderInfo, jwks_url: str
     ) -> tuple[KeySource, EllipticCurvePublicKey] | SignatureFailed:
         unreachable = SignatureFailed(kind="failed", reason=TokenFailureReason.JWKS_UNREACHABLE, header=header)
-        failed_at = self._failed_at.get(jwks_url)
-        if failed_at is not None and self._monotonic() - failed_at < JWKS_FAILURE_BACKOFF_SECONDS:
+        if not self._turns.acquire(timeout=JWKS_TURN_SECONDS):
             return unreachable
         try:
             remote = self._client(jwks_url).get_signing_key_from_jwt(token)
+        except _JwksBlockedError:
+            return SignatureFailed(kind="failed", reason=TokenFailureReason.JWKS_BLOCKED, header=header)
         except PyJWKClientConnectionError:
-            self._failed_at[jwks_url] = self._monotonic()
             return unreachable
         except (PyJWKClientError, jwt.PyJWTError, ValueError):
             return SignatureFailed(kind="failed", reason=TokenFailureReason.UNKNOWN_KID, header=header)
-        self._failed_at.pop(jwks_url, None)
+        finally:
+            self._turns.release()
         if not isinstance(remote.key, EllipticCurvePublicKey):
             return SignatureFailed(
                 kind="failed",
@@ -193,15 +282,10 @@ class CompositeHostTokenVerifier:
             )
         return (KeySource.JWKS_URL, remote.key)
 
-    def _client(self, jwks_url: str) -> PyJWKClient:
+    def _client(self, jwks_url: str) -> _GuardedJwkClient:
         with self._lock:
             client = self._clients.get(jwks_url)
             if client is None:
-                client = PyJWKClient(
-                    jwks_url, cache_keys=True, lifespan=JWKS_CACHE_SECONDS, timeout=JWKS_TIMEOUT_SECONDS
-                )
+                client = _GuardedJwkClient(jwks_url, self.outbound, self._monotonic)
                 self._clients[jwks_url] = client
             return client
-
-
-JwksHostTokenVerifier = CompositeHostTokenVerifier

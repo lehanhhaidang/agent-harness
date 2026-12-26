@@ -25,7 +25,7 @@ from configs import HarnessSettings
 from controllers.v1.chat import ChatMessageRequest
 from extensions.application_services import ApplicationServices
 from tests.fakes.chat import CITE_ALL, ScriptedRunner
-from tests.fakes.host_identity import AUDIENCE, ISSUER, KEY_ID, HostIdentity, running_host
+from tests.fakes.host_identity import AUDIENCE, ISSUER, KEY_ID, HostIdentity, let_app_reach, running_host
 from tests.integration.acceptance.test_p1_acceptance import OWNER, Console
 from tests.integration.controllers.test_widget_chat import InlineQueue, sse
 
@@ -66,6 +66,7 @@ class World:
     """The app, its deployments, and the keys callers use."""
 
     def __init__(self, client: TestClient, host: HostIdentity) -> None:
+        let_app_reach(client, host)
         self.client = client
         console = Console(client)
         self.console = console

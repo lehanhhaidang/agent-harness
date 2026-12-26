@@ -8,9 +8,11 @@ For local testing only. It plays the "other project" that embeds the harness:
 - `GET /token?sub=...&roles=a,b&name=...` signs a short-lived ES256 host token,
   as the host site's backend would. It signs any claims it is asked for, so it
   must never run anywhere but a developer machine.
-- `GET /.well-known/jwks.json` serves the public key. Set the app's JWKS URL in
-  the Admin UI to this address as the API container reaches it
-  (`http://devhost:8080/.well-known/jwks.json` inside docker compose).
+- `GET /.well-known/jwks.json` serves the public key. Copy the key into the
+  widget with **Add public key** in the Admin UI. The JWKS URL field also works
+  (`http://devhost:8080/.well-known/jwks.json` inside docker compose), but only
+  when `OUTBOUND_ALLOWED_NETWORKS` and `OUTBOUND_ALLOWED_PORTS` allow this
+  private address and its port.
 
 The key pair is created at startup, so tokens from an earlier run stop
 verifying after a restart. Settings come from the environment:

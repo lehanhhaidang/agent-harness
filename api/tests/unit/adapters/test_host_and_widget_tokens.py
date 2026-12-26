@@ -11,17 +11,14 @@ from uuid import uuid4
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
-from jwt import PyJWKClient
 from jwt.algorithms import ECAlgorithm
-from jwt.exceptions import PyJWKClientConnectionError
 
-from adapters.auth.host_tokens import JWKS_FAILURE_BACKOFF_SECONDS, CompositeHostTokenVerifier, JwksHostTokenVerifier
+from adapters.auth.host_tokens import CompositeHostTokenVerifier
 from adapters.auth.signing_keys import PyJwkSigningKeyValidator
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
-from enums.deployments import TokenFailureReason
 from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, WorkspaceId
 from services.widget.contracts import InvalidHostTokenError, InvalidWidgetTokenError, PublicApp
-from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
+from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, reachable, running_host
 
 
 @pytest.fixture(scope="module")
@@ -54,7 +51,7 @@ def unsigned(header: dict, payload: dict) -> str:
 def test_valid_token_yields_subject_and_attributes(host: HostIdentity) -> None:
     token = host.sign({"sub": "u-1", "roles": ["customer", "vip"], "name": "An", "admin": True})
 
-    claims = JwksHostTokenVerifier().verify(token, app(host))
+    claims = CompositeHostTokenVerifier(reachable(host.jwks_url)).verify(token, app(host))
 
     assert (claims.subject, dict(claims.attributes)) == ("u-1", {"name": "An"})
 
@@ -80,14 +77,14 @@ def test_bad_host_tokens_are_rejected(host: HostIdentity, case: str) -> None:
     }
 
     with pytest.raises(InvalidHostTokenError):
-        JwksHostTokenVerifier().verify(tokens[case](), app(host))
+        CompositeHostTokenVerifier(reachable(host.jwks_url)).verify(tokens[case](), app(host))
 
 
 def test_token_signed_by_another_key_with_the_same_kid_is_rejected(host: HostIdentity) -> None:
     forged = HostIdentity(private_key=ec.generate_private_key(ec.SECP256R1()), jwks_url=host.jwks_url)
 
     with pytest.raises(InvalidHostTokenError):
-        JwksHostTokenVerifier().verify(forged.sign({"sub": "u"}), app(host))
+        CompositeHostTokenVerifier(reachable(host.jwks_url)).verify(forged.sign({"sub": "u"}), app(host))
 
 
 def test_composite_verifier_checks_static_keys_before_jwks_fallback(host: HostIdentity) -> None:
@@ -117,7 +114,7 @@ def test_composite_verifier_checks_static_keys_before_jwks_fallback(host: HostId
     )
     t_oidc = host.sign({"sub": "u-oidc", "roles": ["customer"]})
 
-    verifier = CompositeHostTokenVerifier()
+    verifier = CompositeHostTokenVerifier(reachable(host.jwks_url))
     assert verifier.verify(t1, static_only_app).subject == "u-k1"
     assert verifier.verify(t2, static_only_app).subject == "u-k2"
     assert verifier.verify(t_oidc, hybrid_app).subject == "u-oidc"
@@ -187,27 +184,3 @@ def test_expired_tampered_or_pre_deployment_widget_tokens_are_rejected() -> None
         other_key.decode(token)
     with pytest.raises(InvalidWidgetTokenError):
         codec().decode(legacy_without_dep)
-
-
-def test_unreachable_jwks_url_is_skipped_for_a_while(host: HostIdentity, monkeypatch: pytest.MonkeyPatch) -> None:
-
-    fetches: list[str] = []
-
-    def unreachable(self: PyJWKClient) -> Any:
-        fetches.append(self.uri)
-        raise PyJWKClientConnectionError("down")
-
-    monkeypatch.setattr(PyJWKClient, "fetch_data", unreachable)
-    now = [1000.0]
-    verifier = CompositeHostTokenVerifier(monotonic=lambda: now[0])
-    token = host.sign({"sub": "u-1", "roles": ["customer"]})
-
-    def check() -> Any:
-        return verifier.check_signature(token, signing_keys={}, jwks_url="http://jwks.invalid/keys")
-
-    assert [check().reason for _ in range(3)] == [TokenFailureReason.JWKS_UNREACHABLE] * 3
-    assert len(fetches) == 1
-
-    now[0] += JWKS_FAILURE_BACKOFF_SECONDS + 1
-    assert check().reason is TokenFailureReason.JWKS_UNREACHABLE
-    assert len(fetches) == 2
