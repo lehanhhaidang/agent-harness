@@ -71,6 +71,9 @@ class AlwaysFree:
     def release(self) -> None:
         return None
 
+    def break_lock(self, doc_id: DocumentId) -> None:
+        del doc_id
+
 
 @dataclass
 class World:

@@ -42,6 +42,11 @@ def index_document(
 ) -> str:
     services = task_services()
     ids = (WorkspaceId(UUID(workspace_id)), KnowledgeBaseId(UUID(knowledge_base_id)), DocumentId(UUID(document_id)))
+    # Only a task whose worker died comes back this way; a retry is a new message.
+    if (self.request.delivery_info or {}).get("redelivered"):
+        logger.warning("the worker indexing document %s was lost", document_id)
+        if not services.indexing.take_over(*ids):
+            return IndexOutcome.FAILED.value
     try:
         outcome = services.indexing.index(*ids, allow_transient_retry=transient_retries < TRANSIENT_RETRY_MAX)
     except Exception:

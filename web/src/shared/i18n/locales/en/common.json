@@ -70,6 +70,8 @@
     "external_call_failed": "The external service could not be reached or refused the key.",
     "empty_file": "The file is empty.",
     "file_too_large": "The file is larger than the upload limit.",
+    "file_unpacks_too_large": "The file unpacks to more data than this server reads. Split it into smaller files.",
+    "preview_busy": "Other files are being read for a preview. Try again in a moment.",
     "file_type_not_allowed": "This file type is not allowed.",
     "file_content_mismatch": "The file's content does not match its type.",
     "document_not_found": "This document does not exist.",

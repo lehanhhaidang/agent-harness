@@ -8,12 +8,13 @@ per-batch UPDATE load. Reads use a single `MGET` and silently ignore missing or 
 import json
 import logging
 from collections.abc import Sequence
+from typing import cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from redis import Redis
 from redis.exceptions import RedisError
 
-from adapters.redis_keys import INGESTION_CANCEL_PREFIX, INGESTION_PROGRESS_PREFIX, redis_key
+from adapters.redis_keys import INGESTION_CANCEL_PREFIX, INGESTION_LOST_PREFIX, INGESTION_PROGRESS_PREFIX, redis_key
 from services.knowledge.contracts import DocumentId, IndexingProgress
 
 logger = logging.getLogger(__name__)
@@ -101,3 +102,27 @@ class RedisIndexingCancelStore:
             self._redis.delete(redis_key(INGESTION_CANCEL_PREFIX, doc_id))
         except RedisError:
             logger.warning("could not clear indexing cancel flag for document %s", doc_id, exc_info=True)
+
+
+class RedisLostWorkerStore:
+    """How often the worker indexing a document died, on Redis. Forgotten after `ttl_seconds`."""
+
+    def __init__(self, redis: Redis, ttl_seconds: int) -> None:
+        self._redis = redis
+        self._ttl = ttl_seconds
+
+    def add(self, doc_id: DocumentId) -> int:
+        key = redis_key(INGESTION_LOST_PREFIX, doc_id)
+        try:
+            lost = int(cast(int, self._redis.incr(key)))
+            self._redis.expire(key, self._ttl)
+        except RedisError:
+            logger.warning("could not count lost workers for document %s", doc_id, exc_info=True)
+            return 1
+        return lost
+
+    def forget(self, doc_id: DocumentId) -> None:
+        try:
+            self._redis.delete(redis_key(INGESTION_LOST_PREFIX, doc_id))
+        except RedisError:
+            logger.warning("could not clear lost workers for document %s", doc_id, exc_info=True)

@@ -14,7 +14,8 @@ from services.evaluation.run_contracts import (
     InvalidQuestionFileError,
     Question,
 )
-from services.files.checks import content_matches, extension_of
+from services.files.checks import check_unpacked_size, content_matches, extension_of
+from services.files.contracts import FileUnpacksTooLargeError
 from services.workflows.run_contracts import NodeFailedError
 
 QUESTION, EXPECTED_ANSWER, CRITERIA = "question", "expected_answer", "criteria"
@@ -106,6 +107,10 @@ def _rows(filename: str, data: bytes, workbooks: Workbooks) -> Iterator[Sequence
         )
     if not content_matches(extension, data):
         raise _unreadable()
+    try:
+        check_unpacked_size(extension, data)
+    except FileUnpacksTooLargeError as error:
+        raise InvalidQuestionFileError(QuestionFileProblem.TOO_LARGE, error.message) from error
     return _csv_rows(data) if extension == "csv" else _first_sheet(workbooks.read(data))
 
 

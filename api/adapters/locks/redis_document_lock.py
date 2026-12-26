@@ -34,3 +34,6 @@ class RedisDocumentLock:
             redis_key(INGESTION_DOCUMENT_LOCK_PREFIX, doc_id), timeout=self._timeout, blocking=False
         )
         return RedisLockHandle(lock) if lock.acquire(blocking=False) else None
+
+    def break_lock(self, doc_id: DocumentId) -> None:
+        self._redis.delete(redis_key(INGESTION_DOCUMENT_LOCK_PREFIX, doc_id))

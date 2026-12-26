@@ -62,19 +62,25 @@ def read_docx(data: bytes) -> list[Section]:
         document = docx.Document(io.BytesIO(data))
     except (ValueError, KeyError, OSError, zipfile.BadZipFile) as error:
         raise ReadError(ReadFailure.UNREADABLE) from error
+    styles: dict[str | None, str] = {}
     blocks: list[str] = []
     for element in document.element.body.iterchildren():
         if element.tag == qn("w:p"):
-            blocks.append(_docx_paragraph(Paragraph(element, document)))
+            blocks.append(_docx_paragraph(Paragraph(element, document), styles))
         elif element.tag == qn("w:tbl"):
             rows = Table(element, document).rows
             blocks.append(table([[cell.text for cell in row.cells] for row in rows]))
     return [Section(text="\n\n".join(b for b in blocks if b.strip()))]
 
 
-def _docx_paragraph(paragraph: Paragraph) -> str:
+def _docx_paragraph(paragraph: Paragraph, styles: dict[str | None, str]) -> str:
+    """`styles` keeps the names found so far by style id: python-docx searches every style on each lookup."""
     text = paragraph.text.strip()
-    style = (paragraph.style.name if paragraph.style is not None else "") or ""
+    style_id = paragraph._p.style
+    if style_id not in styles:
+        found = paragraph.style
+        styles[style_id] = (found.name if found is not None else "") or ""
+    style = styles[style_id]
     if not text:
         return ""
     if style.lower() == "title":

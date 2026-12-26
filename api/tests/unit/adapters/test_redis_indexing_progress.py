@@ -6,8 +6,8 @@ from uuid import UUID
 from redis import Redis
 from redis.exceptions import RedisError
 
-from adapters.ingestion.redis_progress import RedisIndexingCancelStore, RedisIndexingProgressStore
-from adapters.redis_keys import INGESTION_CANCEL_PREFIX, INGESTION_PROGRESS_PREFIX, redis_key
+from adapters.ingestion.redis_progress import RedisIndexingCancelStore, RedisIndexingProgressStore, RedisLostWorkerStore
+from adapters.redis_keys import INGESTION_CANCEL_PREFIX, INGESTION_LOST_PREFIX, INGESTION_PROGRESS_PREFIX, redis_key
 from services.knowledge.contracts import DocumentId, IndexingProgress
 
 DOC_A = DocumentId(UUID(int=1))
@@ -36,6 +36,15 @@ class FakeRedis:
         if self.fail:
             raise RedisError("down")
         return [self.data.get(key) for key in keys]
+
+    def incr(self, key: str) -> int:
+        if self.fail:
+            raise RedisError("down")
+        self.data[key] = str(int(self.data.get(key, b"0")) + 1).encode()
+        return int(self.data[key])
+
+    def expire(self, key: str, ttl: int) -> None:
+        self.ttls[key] = ttl
 
     def exists(self, key: str) -> int:
         if self.fail:
@@ -93,3 +102,21 @@ def test_cancel_store_round_trip_and_redis_error_fallback() -> None:
     broken.request_cancel(DOC_A)
     assert not broken.is_cancelled(DOC_A)
     broken.clear_cancel(DOC_A)
+
+
+def test_lost_workers_are_counted_per_document_and_forgotten() -> None:
+    fake = FakeRedis()
+    store = RedisLostWorkerStore(cast(Redis, fake), ttl_seconds=60)
+
+    assert [store.add(DOC_A), store.add(DOC_A), store.add(DOC_B)] == [1, 2, 1]
+    assert fake.ttls[redis_key(INGESTION_LOST_PREFIX, DOC_A)] == 60
+
+    store.forget(DOC_A)
+    assert store.add(DOC_A) == 1
+
+
+def test_without_redis_a_lost_worker_counts_as_the_first() -> None:
+    store = RedisLostWorkerStore(cast(Redis, FakeRedis(fail=True)), ttl_seconds=60)
+
+    store.forget(DOC_A)
+    assert store.add(DOC_A) == 1

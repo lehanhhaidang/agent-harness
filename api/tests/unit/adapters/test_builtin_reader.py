@@ -6,9 +6,11 @@ from pathlib import Path
 
 import docx
 import pytest
+from docx.text.paragraph import Paragraph
 from openpyxl import Workbook
 
 from adapters.readers.builtin import SUPPORTED, BuiltinReader
+from services.files import checks
 from services.ingestion.contracts import ReadError, ReadFailure
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "documents"
@@ -190,3 +192,61 @@ def test_unsupported_and_empty_files() -> None:
     with pytest.raises(ReadError) as empty:
         reader.read("txt", b"   \n\n  ")
     assert empty.value.failure is ReadFailure.NO_TEXT
+
+
+@pytest.mark.parametrize("extension", ["docx", "xlsx"])
+def test_a_stored_file_that_unpacks_to_too_much_is_not_read(extension: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    buffer = io.BytesIO()
+    if extension == "docx":
+        document = docx.Document()
+        document.add_paragraph(VI)
+        document.save(buffer)
+    else:
+        workbook = Workbook()
+        workbook.create_sheet().append(["a", "b"])
+        workbook.save(buffer)
+    monkeypatch.setattr(checks, "MAX_TEXT_BYTES", {"docx": 100, "xlsx": 100})
+
+    with pytest.raises(ReadError) as raised:
+        reader.read(extension, buffer.getvalue())
+
+    assert raised.value.failure is ReadFailure.TOO_LARGE
+
+
+def test_every_paragraph_keeps_its_own_style_and_an_unknown_one_reads_as_text() -> None:
+    document = docx.Document()
+    for style in ("Heading 1", "Normal", "Heading 2", "List Bullet", "Heading 1", "Title"):
+        document.add_paragraph(style, style=style)
+    unknown = document.add_paragraph("unknown")
+    unknown._p.get_or_add_pPr().get_or_add_pStyle().val = "NoSuchStyle"
+    buffer = io.BytesIO()
+    document.save(buffer)
+
+    assert text_of("docx", buffer.getvalue()).split("\n\n") == [
+        "# Heading 1",
+        "Normal",
+        "## Heading 2",
+        "- List Bullet",
+        "# Heading 1",
+        "# Title",
+        "unknown",
+    ]
+
+
+def test_a_docx_looks_each_style_up_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    document = docx.Document()
+    for number in range(50):
+        document.add_paragraph(str(number))
+    buffer = io.BytesIO()
+    document.save(buffer)
+    looked_up = []
+    find = Paragraph.style.__get__
+
+    def style(self: Paragraph) -> object:
+        looked_up.append(1)
+        return find(self)
+
+    monkeypatch.setattr(Paragraph, "style", property(style))
+    text_of("docx", buffer.getvalue())
+
+    assert len(looked_up) == 1

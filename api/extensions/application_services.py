@@ -35,7 +35,7 @@ from adapters.evaluation.question_writer import PydanticAIQuestionWriter
 from adapters.evaluation.ragas.orchestration import RetryPolicy
 from adapters.evaluation.ragas.scorer import RagasScorer
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
-from adapters.ingestion.redis_progress import RedisIndexingCancelStore, RedisIndexingProgressStore
+from adapters.ingestion.redis_progress import RedisIndexingCancelStore, RedisIndexingProgressStore, RedisLostWorkerStore
 from adapters.knowledge_graph.lightrag_engine import DatabaseAddress, LightRagEngine
 from adapters.knowledge_graph.passage_reader import ChatPassageReader
 from adapters.locks.redis_document_lock import RedisDocumentLock
@@ -260,6 +260,7 @@ from services.workflows.steps import StepTools
 RESUME_LOCK_MARGIN_SECONDS = 60
 INDEXING_LOCK_SECONDS = 30 * 60
 """Longer than any indexing run; a crashed worker frees its document after this."""
+LOST_WORKER_SECONDS = 24 * 60 * 60
 
 
 SETUP_AGENT_TOOLS = (*ADMIN_TOOL_NAMES, "search_knowledge", "ask_user")
@@ -867,6 +868,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             embedder=embeddings,
             progress=RedisIndexingProgressStore(redis, ttl_seconds=INDEXING_LOCK_SECONDS),
             cancels=RedisIndexingCancelStore(redis, ttl_seconds=INDEXING_LOCK_SECONDS),
+            lost_workers=RedisLostWorkerStore(redis, ttl_seconds=LOST_WORKER_SECONDS),
         ),
         csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
         console=ConsoleTransportSettings(

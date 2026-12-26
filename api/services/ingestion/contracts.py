@@ -17,6 +17,8 @@ class ReadFailure(StrEnum):
     """This reader does not handle the file type."""
     UNREADABLE = "unreadable"
     """The file is damaged, encrypted, or not what its extension says."""
+    TOO_LARGE = "too_large"
+    """A small file that unpacks to more data than the server reads."""
     NO_TEXT = "no_text"
     """The file has no text at all."""
     NO_TEXT_LAYER = "no_text_layer"
@@ -45,6 +47,7 @@ class ReadError(Exception):
     MESSAGES: dict[ReadFailure, str] = {
         ReadFailure.UNSUPPORTED: "This reader does not support the file type.",
         ReadFailure.UNREADABLE: "The file could not be read. It may be damaged or password protected.",
+        ReadFailure.TOO_LARGE: "The file unpacks to more data than this server reads. Split it into smaller files.",
         ReadFailure.NO_TEXT: "The file contains no text.",
         ReadFailure.NO_TEXT_LAYER: "This PDF has no text layer (it is a scan). Use the Docling reader with OCR.",
         ReadFailure.SERVICE_UNAVAILABLE: "The document reader service did not answer. Try indexing again later.",
