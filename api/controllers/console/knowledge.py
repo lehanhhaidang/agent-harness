@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Path, Query, UploadFile, status
 from pydantic import BaseModel, Field, StrictFloat, StrictStr
 
+from controllers.body_limits import UPLOAD_BODY_BYTES
 from controllers.console.admission import AdminDep
 from domain.knowledge.properties import MAX_FIELDS, PropertyField
 from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, PropertyType, ReaderKind, SearchMode
@@ -360,7 +361,12 @@ def set_document_properties(
     return [document_response(d) for d in records]
 
 
-@router.post("/knowledge-bases/{kb_id}/documents", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/knowledge-bases/{kb_id}/documents",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_201_CREATED,
+    max_body_size=UPLOAD_BODY_BYTES,
+)
 def upload_document(
     kb_id: UUID,
     file: Annotated[UploadFile, File()],

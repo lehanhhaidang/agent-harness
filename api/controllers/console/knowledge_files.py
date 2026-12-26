@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, File, UploadFile, status
 from pydantic import BaseModel, Field
 
+from controllers.body_limits import UPLOAD_BODY_BYTES
 from controllers.console.admission import AdminDep
 from controllers.console.knowledge import ChunkingBody, DocumentResponse, chunk_settings, document_response
 from enums.knowledge import ReaderKind
@@ -58,7 +59,12 @@ class AddDocumentsBody(BaseModel):
     file_ids: list[UUID] = Field(min_length=1, max_length=MAX_FILES_PER_REQUEST)
 
 
-@router.post("/knowledge-files", response_model=PendingFileResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/knowledge-files",
+    response_model=PendingFileResponse,
+    status_code=status.HTTP_201_CREATED,
+    max_body_size=UPLOAD_BODY_BYTES,
+)
 def upload_knowledge_file(
     file: Annotated[UploadFile, File()], caller: AdminDep, services: ServicesDep
 ) -> PendingFileResponse:

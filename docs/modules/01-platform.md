@@ -50,6 +50,7 @@ The base that every other module stands on: the API, the background workers, the
 | Services depend on their own ports, never on adapters, models, or frameworks | `api/.importlinter`, checked by `lint-imports` |
 | Only the composition root reads settings and builds services | `extensions/application_services.py` |
 | Requests to an address that a person or a model can choose go through `OutboundHttp` | `libs/outbound_http.py` |
+| Every route has a limit on its body, 1 MB unless it states more; a new route that takes a file sets `max_body_size` | `controllers/body_limits.py`, `app.py`, `tests/unit/test_request_size.py` |
 | Every owned row has a workspace, and every query filters by it | `docs/BACKEND_DATABASE_SCHEMA.md` |
 | A task delivered twice changes nothing the second time | Each use case behind `tasks/` |
 | The `sandbox` process imports nothing from the rest of the project | `api/.importlinter` |

@@ -8,12 +8,13 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.concurrency import run_in_threadpool
 from fastapi.routing import APIRoute
 
 from configs import HarnessSettings
 from controllers.approval_errors import register_approval_error_handlers
+from controllers.body_limits import DEFAULT_BODY_BYTES, tool_import_body_bytes, workflow_body_bytes
 from controllers.channel_hooks import router as channel_hooks_router
 from controllers.console.api_keys import router as console_api_keys_router
 from controllers.console.app_tools import router as console_app_tools_router
@@ -88,6 +89,20 @@ def operation_id(route: APIRoute) -> str:
     return route.name
 
 
+def larger_bodies(settings: HarnessSettings) -> list[tuple[APIRouter, int]]:
+    """Routers whose requests may pass the default limit. Routes that take a file state their own."""
+    workflow = workflow_body_bytes(settings.WORKFLOW_MAX_PAYLOAD_MB)
+    return [
+        (console_workflows_router, workflow),
+        (workflow_tests_router, workflow),
+        (workflow_resources_router, workflow),
+        (workflow_hooks_router, workflow),
+        (v1_workflows_router, workflow),
+        (v1_mcp_router, workflow),
+        (console_tool_imports_router, tool_import_body_bytes(settings.TOOL_IMPORT_MAX_DOCUMENT_BYTES)),
+    ]
+
+
 def create_app(settings: HarnessSettings | None = None) -> FastAPI:
     """Build the API. `settings` defaults to values read from the environment."""
     resolved = settings if settings is not None else HarnessSettings()
@@ -108,6 +123,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         version=resolved.APP_VERSION,
         lifespan=lifespan,
         generate_unique_id_function=operation_id,
+        max_body_size=DEFAULT_BODY_BYTES,
     )
     app.state.services = services
     register_console_error_handlers(app)
@@ -163,6 +179,11 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         v1_mcp_router,
     )
     hidden = [Depends(hide_setup_agent)]
+    larger = larger_bodies(resolved)
     for router in routers:
-        app.include_router(router, dependencies=hidden if router.prefix.startswith("/console/api") else None)
+        app.include_router(
+            router,
+            dependencies=hidden if router.prefix.startswith("/console/api") else None,
+            max_body_size=next((size for known, size in larger if known is router), None),
+        )
     return app
