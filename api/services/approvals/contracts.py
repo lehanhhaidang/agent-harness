@@ -1,7 +1,7 @@
 """Records, ports, and errors of the approvals slice: approvals and the other input requests (specs P3-07, P4-01).
 
 Invariants:
-- The harness's central one, for approvals: only the approver the tool's policy names may decide. A request for an
+- Dawkeep's central one, for approvals: only the approver the tool's policy names may decide. A request for an
   admin is decided by owners and admins of its workspace; a request for the end user, only by the verified end user
   whose run it is.
 - A question (`confirm`, `choose`, `form`) is answered only by the end user whose run it is. A visitor who did not

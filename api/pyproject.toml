@@ -1,7 +1,7 @@
 [project]
-name = "agent-harness-api"
+name = "dawkeep-api"
 version = "0.1.0"
-description = "Backend of Agent Harness, a self-hosted AI agent harness"
+description = "Backend of Dawkeep, a self-hosted platform for AI agents, workflows, and knowledge"
 readme = "AGENTS.md"
 requires-python = "~=3.13.0"
 dependencies = [

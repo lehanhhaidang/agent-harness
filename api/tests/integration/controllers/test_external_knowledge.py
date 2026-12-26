@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
 from app import create_app
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from extensions.application_services import ApplicationServices
 from tests.fakes.chat import CITE_ALL
 from tests.integration.controllers.test_widget_chat import (
@@ -31,7 +31,7 @@ RECORDS = [{"content": "Nghỉ phép 12 ngày mỗi năm.", "score": 0.8, "title
 
 
 @pytest.fixture
-def client(integration_settings: HarnessSettings, tmp_path: Path) -> Iterator[TestClient]:
+def client(integration_settings: DawkeepSettings, tmp_path: Path) -> Iterator[TestClient]:
     settings = integration_settings.model_copy(update={"STORAGE_FILES_ROOT": str(tmp_path / "files")})
     with TestClient(create_app(settings)) as test_client:
         yield test_client

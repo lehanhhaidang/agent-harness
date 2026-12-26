@@ -1,5 +1,5 @@
 {
-  "appName": "Agent Harness",
+  "appName": "Dawkeep",
   "common": {
     "actions": "Thao tác",
     "cancel": "Hủy",
@@ -235,7 +235,7 @@
     "darkMode": "Chế độ tối"
   },
   "setup": {
-    "title": "Cài đặt Agent Harness",
+    "title": "Cài đặt Dawkeep",
     "description": "Tạo workspace và tài khoản chủ sở hữu.",
     "workspaceName": "Tên workspace",
     "initPassword": "Mật khẩu cài đặt",
@@ -368,7 +368,7 @@
     "rotateTitle": "Đổi site key?",
     "rotateDescription": "Trang dùng key cũ sẽ không nhận khách ẩn danh cho tới khi chuyển sang key mới.",
     "consoleTitle": "Trợ lý trang quản trị",
-    "consoleHint": "Nhúng agent này ngay trong trang quản trị Agent Harness cho quản trị viên đã đăng nhập. Khi bật, agent khác đang nhúng ở trang quản trị sẽ tự tắt.",
+    "consoleHint": "Nhúng agent này ngay trong trang quản trị Dawkeep cho quản trị viên đã đăng nhập. Khi bật, agent khác đang nhúng ở trang quản trị sẽ tự tắt.",
     "consoleEnabled": "Hiện agent này trong trang quản trị",
     "historyEnabled": "Cho phép người dùng xem và mở lại các cuộc trò chuyện cũ",
     "standaloneTitle": "Trang chat độc lập",
@@ -377,7 +377,7 @@
     "standaloneOpen": "Mở trang",
     "standaloneAccessMode": "Ai được mở trang này",
     "standalonePublic": "Công khai (ai có liên kết đều vào được)",
-    "standalonePrivate": "Riêng tư (tài khoản Agent Harness trong workspace)",
+    "standalonePrivate": "Riêng tư (tài khoản Dawkeep trong workspace)",
     "deploymentsOn": "Deployment đang bật",
     "showToolActivity": "Hiện hoạt động của công cụ trong chat",
     "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi công cụ mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện.",
@@ -1271,7 +1271,7 @@
     "generate": "Sinh khoá",
     "keyLabel": "Nhãn",
     "privateKeyTitle": "Cất khoá bí mật ngay",
-    "privateKeyHint": "Đặt nó vào biến môi trường HARNESS_SIGNING_KEY của server. Khoá không được lưu ở đâu khác và không hiện lại được.",
+    "privateKeyHint": "Đặt nó vào biến môi trường DAWKEEP_SIGNING_KEY của server. Khoá không được lưu ở đâu khác và không hiện lại được.",
     "privateKey": "Khoá bí mật (PKCS #8)",
     "kid": "Mã khoá (kid)",
     "downloadPem": "Tải .pem",
@@ -1306,7 +1306,7 @@
     "revokeTitle": "Thu hồi {{name}}?",
     "revokeHint": "Request dùng key này bị từ chối từ lần tiếp theo.",
     "secretTitle": "Sao chép API key ngay",
-    "secretHint": "Cất nó vào biến môi trường HARNESS_API_KEY của server. Key không hiện lại được.",
+    "secretHint": "Cất nó vào biến môi trường DAWKEEP_API_KEY của server. Key không hiện lại được.",
     "apiKey": "API key",
     "limitsHint": "Để trống để dùng mức mặc định; 0 là không đặt giới hạn riêng.",
     "limits": {
@@ -2500,7 +2500,7 @@
     "add": "Thêm thông tin xác thực",
     "addTitle": "Thêm thông tin xác thực",
     "editTitle": "Sửa thông tin xác thực",
-    "checkHint": "Agent Harness không kiểm tra được ở đây vì mỗi dịch vụ một kiểu. Hãy chạy thử một bước để biết dịch vụ có chấp nhận không.",
+    "checkHint": "Dawkeep không kiểm tra được ở đây vì mỗi dịch vụ một kiểu. Hãy chạy thử một bước để biết dịch vụ có chấp nhận không.",
     "nameHint": "Để bạn dễ nhận ra, ví dụ \"API của shop\".",
     "kind": "Gửi dưới dạng",
     "kinds": {
@@ -3019,7 +3019,7 @@
     "models": {
       "open": "Model và hạn mức",
       "title": "Model và hạn mức của {{workspace}}",
-      "description": "Workspace có một nhà cung cấp tên Agent Harness với đúng các model này. Họ chỉ chọn được trong số đó.",
+      "description": "Workspace có một nhà cung cấp tên Dawkeep với đúng các model này. Họ chỉ chọn được trong số đó.",
       "list": "Model",
       "none": "Chưa cấp model nào cho workspace này.",
       "add": "Thêm model",

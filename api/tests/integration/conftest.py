@@ -19,7 +19,7 @@ from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 
 from app import create_app
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from models import TypeBase
 from tests.conftest import TEST_SECRET_KEY
 from tests.integration.alembic_support import alembic_config
@@ -77,15 +77,15 @@ def redis_client(redis_container: RedisContainer) -> Iterator[Redis]:
 @pytest.fixture
 def integration_settings(
     database_url: str, redis_client: Redis, session_factory: sessionmaker[Session], tmp_path: Path
-) -> HarnessSettings:
+) -> DawkeepSettings:
     """Settings pointing at the test containers. Depends on the cleaning fixtures so each test starts empty.
 
     Files go to the test's own directory: every new workspace stores a copy of the guide, which would otherwise pile
     up in `storage/files`."""
     db = urlparse(database_url)
     redis_kwargs = redis_client.connection_pool.connection_kwargs
-    return HarnessSettings(
-        HARNESS_SECRET_KEY=SecretStr(TEST_SECRET_KEY),
+    return DawkeepSettings(
+        DAWKEEP_SECRET_KEY=SecretStr(TEST_SECRET_KEY),
         DB_HOST=db.hostname or "localhost",
         DB_PORT=db.port or 5432,
         DB_USERNAME=db.username or "",
@@ -99,6 +99,6 @@ def integration_settings(
 
 
 @pytest.fixture
-def client(integration_settings: HarnessSettings) -> Iterator[TestClient]:
+def client(integration_settings: DawkeepSettings) -> Iterator[TestClient]:
     with TestClient(create_app(integration_settings)) as test_client:
         yield test_client

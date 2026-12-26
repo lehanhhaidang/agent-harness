@@ -38,8 +38,8 @@ function PlaygroundChat({ appId }: { appId: string }) {
 
   useEffect(() => {
     const element = container.current;
-    if (!loaded || !element || !window.HarnessChat) return;
-    const chat = window.HarnessChat;
+    if (!loaded || !element || !window.Dawkeep) return;
+    const chat = window.Dawkeep;
     let widget: { destroy: () => void } | null = null;
     let cancelled = false;
     const session = () => startPlaygroundSession({ path: { app_id: appId }, throwOnError: true });

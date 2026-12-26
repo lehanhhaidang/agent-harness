@@ -8,7 +8,7 @@ from celery import Task
 logger = logging.getLogger(__name__)
 
 
-class HarnessTask(Task):
+class DawkeepTask(Task):
     """Tasks pass only identifiers as arguments, so logging the arguments logs the affected resources."""
 
     @override

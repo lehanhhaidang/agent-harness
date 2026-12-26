@@ -1,6 +1,6 @@
 """Canonical Celery app, queue, and task names shared across producers, tasks, and worker wiring."""
 
-CELERY_APP_NAME = "harness"
+CELERY_APP_NAME = "dawkeep"
 DEFAULT_QUEUE = "default"
 
 TASK_CHAT_RUN = "chat.run"

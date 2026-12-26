@@ -8,7 +8,7 @@ class McpSettings(BaseSettings):
     PUBLIC_URL: str | None = Field(
         default=None,
         description=(
-            "The address people open Agent Harness at, such as https://chat.example.com. "
+            "The address people open Dawkeep at, such as https://chat.example.com. "
             "Used for the OAuth redirect of MCP servers; never taken from a request."
         ),
     )

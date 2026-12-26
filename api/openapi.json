@@ -15267,14 +15267,14 @@
     },
     "securitySchemes": {
       "HTTPBearer": {
-        "description": "An API key of an `api` deployment (`harness_sk_…`).",
+        "description": "An API key of an `api` deployment (`dawkeep_sk_…`).",
         "scheme": "bearer",
         "type": "http"
       }
     }
   },
   "info": {
-    "title": "agent-harness",
+    "title": "dawkeep",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
@@ -27347,7 +27347,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -27359,7 +27359,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -27462,7 +27462,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -27474,7 +27474,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -27549,7 +27549,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -27561,7 +27561,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -27625,7 +27625,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -27637,7 +27637,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -27698,7 +27698,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -27710,7 +27710,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -27790,7 +27790,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -27802,7 +27802,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -27883,7 +27883,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -27895,7 +27895,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -27993,7 +27993,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -28005,7 +28005,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -28087,7 +28087,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -28099,7 +28099,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -28180,7 +28180,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -28192,7 +28192,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -28251,7 +28251,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -28263,7 +28263,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -28354,7 +28354,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -28366,7 +28366,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],
@@ -28449,7 +28449,7 @@
           },
           {
             "in": "header",
-            "name": "X-Harness-User-Token",
+            "name": "X-Dawkeep-User-Token",
             "required": false,
             "schema": {
               "anyOf": [
@@ -28461,7 +28461,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Harness-User-Token"
+              "title": "X-Dawkeep-User-Token"
             }
           }
         ],

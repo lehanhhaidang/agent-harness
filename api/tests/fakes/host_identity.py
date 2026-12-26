@@ -19,7 +19,7 @@ from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 
 KEY_ID = "host-key-1"
 ISSUER = "https://host.example.com"
-AUDIENCE = "agent-harness"
+AUDIENCE = "dawkeep"
 
 
 @dataclass

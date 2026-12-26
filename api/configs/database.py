@@ -24,9 +24,9 @@ class DatabaseSettings(BaseSettings):
     DB_TYPE: DatabaseType = Field(default=DatabaseType.POSTGRESQL, description="Main database engine.")
     DB_HOST: str = Field(default="localhost")
     DB_PORT: int = Field(default=5432)
-    DB_USERNAME: str = Field(default="harness")
-    DB_PASSWORD: SecretStr = Field(default=SecretStr("harness"))
-    DB_DATABASE: str = Field(default="harness")
+    DB_USERNAME: str = Field(default="dawkeep")
+    DB_PASSWORD: SecretStr = Field(default=SecretStr("dawkeep"))
+    DB_DATABASE: str = Field(default="dawkeep")
 
     @computed_field
     @property

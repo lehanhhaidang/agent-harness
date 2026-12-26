@@ -45,7 +45,7 @@ class App(IdMixin, TimestampMixin, TypeBase):
     published_version: Mapped[int | None] = mapped_column(Integer, default=None)
     """None until the prompt is published for the first time."""
     managed: Mapped[str | None] = mapped_column(String(32), default=None)
-    """Set on apps the harness creates and keeps up to date (`setup_agent`, spec P4-03): never listed or edited."""
+    """Set on apps Dawkeep creates and keeps up to date (`setup_agent`, spec P4-03): never listed or edited."""
     managed_version: Mapped[str | None] = mapped_column(String(64), default=None)
     """The shipped version a managed app was last brought to."""
     workflow_id: Mapped[UUID | None] = mapped_column(

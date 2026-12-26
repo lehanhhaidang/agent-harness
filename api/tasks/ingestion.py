@@ -10,7 +10,7 @@ from extensions.celery_setup import task_services
 from libs.caller import WorkspaceId
 from services.ingestion.indexing import IndexOutcome
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId
-from tasks.base import HarnessTask
+from tasks.base import DawkeepTask
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ def transient_retry_countdown(transient_retries: int) -> int:
 
 
 @shared_task(
-    base=HarnessTask,
+    base=DawkeepTask,
     bind=True,
     name=TASK_INDEX_DOCUMENT,
     max_retries=BUSY_MAX_RETRIES + TRANSIENT_RETRY_MAX,

@@ -22,7 +22,7 @@ from configs.storage import StorageSettings
 from configs.workflows import WorkflowSettings
 
 
-class HarnessSettings(
+class DawkeepSettings(
     DeploymentSettings,
     DatabaseSettings,
     RedisSettings,
@@ -45,5 +45,5 @@ class HarnessSettings(
 __all__ = [
     "DatabaseType",
     "DeploymentEnvironment",
-    "HarnessSettings",
+    "DawkeepSettings",
 ]

@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import create_app
-from configs import HarnessSettings
+from configs import DawkeepSettings
 
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 PDF = b"%PDF-1.7\nhello"
@@ -20,7 +20,7 @@ def files_root(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def client(integration_settings: HarnessSettings, files_root: Path) -> Iterator[TestClient]:
+def client(integration_settings: DawkeepSettings, files_root: Path) -> Iterator[TestClient]:
     settings = integration_settings.model_copy(update={"STORAGE_FILES_ROOT": str(files_root)})
     with TestClient(create_app(settings)) as test_client:
         yield test_client

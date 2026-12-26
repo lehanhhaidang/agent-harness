@@ -1,5 +1,5 @@
 {
-  "appName": "Agent Harness",
+  "appName": "Dawkeep",
   "common": {
     "actions": "Actions",
     "cancel": "Cancel",
@@ -235,7 +235,7 @@
     "darkMode": "Dark mode"
   },
   "setup": {
-    "title": "Set up Agent Harness",
+    "title": "Set up Dawkeep",
     "description": "Create the workspace and its owner account.",
     "workspaceName": "Workspace name",
     "initPassword": "Setup password",
@@ -368,7 +368,7 @@
     "rotateTitle": "Rotate the site key?",
     "rotateDescription": "Pages that use the old key stop admitting anonymous visitors until they use the new one.",
     "consoleTitle": "Admin console",
-    "consoleHint": "Embed this agent inside the Agent Harness Admin UI for signed-in admins. Enabling it switches off any other agent's Admin console embed.",
+    "consoleHint": "Embed this agent inside the Dawkeep Admin UI for signed-in admins. Enabling it switches off any other agent's Admin console embed.",
     "consoleEnabled": "Show this agent in the Admin console",
     "historyEnabled": "Allow users to view and reload past conversations",
     "standaloneTitle": "Standalone chat page",
@@ -377,7 +377,7 @@
     "standaloneOpen": "Open page",
     "standaloneAccessMode": "Who may open this page",
     "standalonePublic": "Public (anyone with the link)",
-    "standalonePrivate": "Private (Agent Harness workspace accounts)",
+    "standalonePrivate": "Private (Dawkeep workspace accounts)",
     "deploymentsOn": "Deployments on",
     "showToolActivity": "Show tool activity in chat",
     "showToolActivityHint": "Users see a short line such as \"Searched the web\" for each tool an answer used. Approval requests are always shown.",
@@ -1271,7 +1271,7 @@
     "generate": "Generate",
     "keyLabel": "Label",
     "privateKeyTitle": "Store the private key now",
-    "privateKeyHint": "Put it in your server's HARNESS_SIGNING_KEY environment variable. It is not stored anywhere else and cannot be shown again.",
+    "privateKeyHint": "Put it in your server's DAWKEEP_SIGNING_KEY environment variable. It is not stored anywhere else and cannot be shown again.",
     "privateKey": "Private key (PKCS #8)",
     "kid": "Key ID (kid)",
     "downloadPem": "Download .pem",
@@ -1306,7 +1306,7 @@
     "revokeTitle": "Revoke {{name}}?",
     "revokeHint": "Requests with this key fail from the next one on.",
     "secretTitle": "Copy the API key now",
-    "secretHint": "Store it in your server's HARNESS_API_KEY environment variable. It cannot be shown again.",
+    "secretHint": "Store it in your server's DAWKEEP_API_KEY environment variable. It cannot be shown again.",
     "apiKey": "API key",
     "limitsHint": "Leave a field empty to use the suggested default; 0 sets no limit of its own.",
     "limits": {
@@ -2500,7 +2500,7 @@
     "add": "Add credential",
     "addTitle": "Add a credential",
     "editTitle": "Edit credential",
-    "checkHint": "Agent Harness cannot check it here, because each service has its own rules. Run a step to see whether the service accepts it.",
+    "checkHint": "Dawkeep cannot check it here, because each service has its own rules. Run a step to see whether the service accepts it.",
     "nameHint": "For you, such as \"Shop API\".",
     "kind": "Sent as",
     "kinds": {
@@ -3025,7 +3025,7 @@
     "models": {
       "open": "Models and limits",
       "title": "Models and limits of {{workspace}}",
-      "description": "The workspace gets a provider named Agent Harness with exactly these models. It can choose them, and nothing else.",
+      "description": "The workspace gets a provider named Dawkeep with exactly these models. It can choose them, and nothing else.",
       "list": "Models",
       "none": "No model is lent to this workspace.",
       "add": "Add model",

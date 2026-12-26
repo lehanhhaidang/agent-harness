@@ -59,9 +59,9 @@ def test_a_form_outside_the_subset_is_refused(schema: dict[str, Any], field: str
     assert raised.value.field == field
 
 
-def test_only_the_harness_may_ask_for_secrets() -> None:
+def test_only_dawkeep_may_ask_for_secrets() -> None:
     check_schema(KEY_FORM, secrets_allowed=True)
-    with pytest.raises(InputProblemError, match="secret fields can only be asked by the harness"):
+    with pytest.raises(InputProblemError, match="secret fields can only be asked by Dawkeep"):
         check_schema(KEY_FORM, secrets_allowed=False)
     unnamed = form(key={"type": "string", "format": "secret"})
     with pytest.raises(InputProblemError, match="names a handler"):

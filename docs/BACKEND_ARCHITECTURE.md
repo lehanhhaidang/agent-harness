@@ -2,7 +2,7 @@
 
 The backend uses a ports-and-adapters architecture. Each business capability is a slice. Application services own the use cases and declare ports for everything they need from outside; adapters implement those ports; a thin transport layer admits requests and translates them; one composition root connects the parts. Domain code exists only where business rules are rich enough to deserve it.
 
-Every pluggable capability of the harness (LLM, embedding, rerank, vector store, document parser, moderation, tool, tracing) is an adapter behind a port. See [plugins and providers](BACKEND_PLUGINS.md).
+Every pluggable capability of Dawkeep (LLM, embedding, rerank, vector store, document parser, moderation, tool, tracing) is an adapter behind a port. See [plugins and providers](BACKEND_PLUGINS.md).
 
 ## Layers
 
@@ -71,7 +71,7 @@ Application services receive this value first and derive every permission check 
 
 ## Workspaces (tenant-ready)
 
-The harness is self-hosted, one install per project, but it is built tenant-ready: every owned row and every query carries `workspace_id`. A self-hosted install creates one default workspace at first start, and users never see the concept. Multi-tenant hosting later needs product work (workspace management, sign-up, quotas, stronger isolation), not a rewrite of tables and queries. Never add a code path that reads or writes owned data without a `workspace_id`. Below the transport layer, never read identity from request objects, context variables, or framework globals.
+Dawkeep is self-hosted, one install per project, but it is built tenant-ready: every owned row and every query carries `workspace_id`. A self-hosted install creates one default workspace at first start, and users never see the concept. Multi-tenant hosting later needs product work (workspace management, sign-up, quotas, stronger isolation), not a rewrite of tables and queries. Never add a code path that reads or writes owned data without a `workspace_id`. Below the transport layer, never read identity from request objects, context variables, or framework globals.
 
 Sharing one install among several workspaces is planned (P8). Until then, keep these rules so it needs no refactor:
 

@@ -1,6 +1,6 @@
-"""Contract test keeping isolated `sandbox_service` constants aligned with harness configs and enums.
+"""Contract test keeping isolated `sandbox_service` constants aligned with Dawkeep configs and enums.
 
-`sandbox_service` must never import from the harness (`.importlinter` contract `sandbox-process-boundary`),
+`sandbox_service` must never import from Dawkeep (`.importlinter` contract `sandbox-process-boundary`),
 so this test guards the duplicated ceilings, default key file, and error codes against silent drift.
 """
 
@@ -18,7 +18,7 @@ def _field_le(model: type, name: str) -> float:
     raise AssertionError(f"Field {name} has no `le` bound")
 
 
-def test_sandbox_service_bounds_match_harness_settings() -> None:
+def test_sandbox_service_bounds_match_dawkeep_settings() -> None:
     assert SandboxSettings.model_fields["SANDBOX_KEY_FILE"].default == sandbox_key.DEFAULT_KEY_FILE
     assert _field_le(SandboxSettings, "SANDBOX_MAX_TIMEOUT_SECONDS") == sandbox_app.MAX_TIMEOUT_SECONDS
     assert _field_le(SandboxSettings, "SANDBOX_MAX_MEMORY_MB") == sandbox_app.MAX_MEMORY_MB

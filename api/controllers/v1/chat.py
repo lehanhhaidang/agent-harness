@@ -48,8 +48,8 @@ from services.chat.events import InputRequest, InputRequired, MessageEnd, Retrie
 from services.chat.service import LATEST_CONVERSATION, MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH
 
 router = APIRouter(prefix="/v1", tags=["v1"])
-bearer = HTTPBearer(auto_error=False, description="An API key of an `api` deployment (`harness_sk_…`).")
-USER_TOKEN_HEADER = "X-Harness-User-Token"
+bearer = HTTPBearer(auto_error=False, description="An API key of an `api` deployment (`dawkeep_sk_…`).")
+USER_TOKEN_HEADER = "X-Dawkeep-User-Token"
 MAX_EXTERNAL_USER_ID = MAX_EXTERNAL_USER_ID_LENGTH
 
 

@@ -165,7 +165,7 @@ def test_expired_tampered_or_pre_deployment_widget_tokens_are_rejected() -> None
     other_key = JwtWidgetTokenCodec(b"o" * 32, 60, lambda: datetime.now(UTC))
     legacy_without_dep = jwt.encode(
         {
-            "iss": "agent-harness",
+            "iss": "dawkeep",
             "typ": "widget",
             "sub": str(caller.end_user_id),
             "wid": str(caller.workspace_id),

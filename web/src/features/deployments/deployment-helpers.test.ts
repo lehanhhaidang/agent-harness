@@ -77,7 +77,7 @@ describe("snippets", () => {
     };
     for (const code of [tokenNode(input), tokenPython(input)]) {
       expect(code).toContain("key_abc");
-      expect(code).toContain("HARNESS_SIGNING_KEY");
+      expect(code).toContain("DAWKEEP_SIGNING_KEY");
       expect(code).toContain("https://idp");
     }
     expect(apiCurl("https://chat.example", true)).toContain('"response_mode": "streaming"');
@@ -91,16 +91,16 @@ describe("buildAiPrompt", () => {
     code: "abc",
     kids: ["key_abc"],
     issuer: null,
-    audience: "harness",
+    audience: "dawkeep",
   };
 
   it("contains the values the host needs and no secret", () => {
     const prompt = buildAiPrompt("en", input);
     expect(prompt).toContain("abc");
     expect(prompt).toContain("key_abc");
-    expect(prompt).toContain('aud = "harness"');
+    expect(prompt).toContain('aud = "dawkeep"');
     expect(prompt).toContain("chat.destroy()");
-    expect(prompt).not.toMatch(/pk_|harness_sk_|BEGIN PRIVATE KEY/);
+    expect(prompt).not.toMatch(/pk_|dawkeep_sk_|BEGIN PRIVATE KEY/);
   });
 
   it("follows the UI language", () => {

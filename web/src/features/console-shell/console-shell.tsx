@@ -27,7 +27,7 @@ import { cx, Tooltip, TooltipProvider } from "@/shared/ui";
 
 declare global {
   interface Window {
-    HarnessChat?: {
+    Dawkeep?: {
       init: (config: {
         appCode: string;
         siteKey?: string;

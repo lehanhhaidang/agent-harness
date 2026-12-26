@@ -22,7 +22,7 @@ SUBMIT_PATH = "/v1/convert/file/async"
 POLL_PATH = "/v1/status/poll/{task_id}"
 RESULT_PATH = "/v1/result/{task_id}"
 HEALTH_PATH = "/v1/capabilities"
-PAGE_BREAK = "<!-- harness-page-break -->"
+PAGE_BREAK = "<!-- dawkeep-page-break -->"
 POLL_WAIT_SECONDS = 5
 FINISHED = frozenset({"success", "failure", "partial_success", "skipped"})
 

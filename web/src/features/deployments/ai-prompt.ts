@@ -20,9 +20,9 @@ type TextKey = "intro" | "widget" | "api" | "token" | "claims" | "destroy" | "ne
 
 const TEXT: Record<Language, Record<TextKey, string>> = {
   en: {
-    intro: "Connect my app to the Agent Harness chat assistant.",
+    intro: "Connect my app to the Dawkeep chat assistant.",
     widget:
-      'Embed the chat widget: load {origin}/embed.js and call HarnessChat.init({ appCode: "{code}", getHostToken }).',
+      'Embed the chat widget: load {origin}/embed.js and call Dawkeep.init({ appCode: "{code}", getHostToken }).',
     api: "Call {origin}/v1/chat/messages from the server with the API key in the {apiEnv} environment variable (Authorization: Bearer).",
     token:
       "For signed-in users, sign a short-lived (5 minute) ES256 JWT on the server with the PKCS #8 private key in the {keyEnv} environment variable, header kid {kids}.",
@@ -31,9 +31,9 @@ const TEXT: Record<Language, Record<TextKey, string>> = {
     never: "Never send the private key or API key to the browser.",
   },
   vi: {
-    intro: "Kết nối ứng dụng của tôi với trợ lý chat Agent Harness.",
+    intro: "Kết nối ứng dụng của tôi với trợ lý chat Dawkeep.",
     widget:
-      'Nhúng widget chat: tải {origin}/embed.js rồi gọi HarnessChat.init({ appCode: "{code}", getHostToken }).',
+      'Nhúng widget chat: tải {origin}/embed.js rồi gọi Dawkeep.init({ appCode: "{code}", getHostToken }).',
     api: "Gọi {origin}/v1/chat/messages từ server, API key nằm trong biến môi trường {apiEnv} (Authorization: Bearer).",
     token:
       "Với người dùng đã đăng nhập, ký JWT ES256 ngắn hạn (5 phút) ở server bằng khoá bí mật PKCS #8 trong biến môi trường {keyEnv}, header kid {kids}.",

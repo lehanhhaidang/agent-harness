@@ -135,7 +135,7 @@ def test_signing_in_through_redis_returns_to_our_own_address(client: TestClient)
     services = services_of(client)
     gateway = FakeGateway(tokens=[McpTokens("access-1", "refresh-1", 9e9)])
     connections = replace(services.mcp_servers.connections, connector=FakeConnector(), gateway=gateway)
-    public = "https://harness.example.com"
+    public = "https://dawkeep.example.com"
     client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
         services,
         mcp_servers=replace(services.mcp_servers, connections=connections),
@@ -161,7 +161,7 @@ def test_signing_in_through_redis_returns_to_our_own_address(client: TestClient)
 def test_a_listed_app_becomes_a_server_with_nothing_approved(client: TestClient) -> None:
     csrf = signed_in(client)
     services = services_of(client)
-    public = "https://harness.example.com"
+    public = "https://dawkeep.example.com"
     connections = replace(services.mcp_servers.connections, connector=FakeConnector(), gateway=FakeGateway())
     client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
         services,

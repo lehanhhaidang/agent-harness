@@ -9,6 +9,8 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 KEY_LENGTH = 32
 SALT = b"agent-harness/v1"
+"""Carries the project's first name on purpose. It is part of every derived key: changing it makes every saved
+credential unreadable and signs everyone out."""
 
 
 def derive_key(master_key: str, purpose: str) -> bytes:

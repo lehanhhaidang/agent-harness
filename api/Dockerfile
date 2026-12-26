@@ -16,16 +16,16 @@ COPY pyproject.toml uv.lock .python-version ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
 
 FROM base AS runtime
-RUN groupadd --system harness && useradd --system --gid harness --home /app harness
+RUN groupadd --system dawkeep && useradd --system --gid dawkeep --home /app dawkeep
 # Owned as they are copied: a later `chown -R` would store every file a second time.
-COPY --from=deps --chown=harness:harness /app/.venv /app/.venv
-COPY --chown=harness:harness . .
-COPY --from=guide --chown=harness:harness . guide/
+COPY --from=deps --chown=dawkeep:dawkeep /app/.venv /app/.venv
+COPY --chown=dawkeep:dawkeep . .
+COPY --from=guide --chown=dawkeep:dawkeep . guide/
 # /app/storage holds the generated master key; mount a volume there.
 # /app/sandbox-key holds the key the sandbox process shares with api and worker.
 RUN chmod +x docker/entrypoint.sh && mkdir -p /app/storage /app/sandbox-key \
-    && chown harness:harness /app /app/storage /app/sandbox-key
-USER harness
+    && chown dawkeep:dawkeep /app /app/storage /app/sandbox-key
+USER dawkeep
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 5001
 ENTRYPOINT ["docker/entrypoint.sh"]

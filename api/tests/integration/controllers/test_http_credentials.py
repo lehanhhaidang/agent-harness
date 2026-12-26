@@ -190,7 +190,7 @@ def signing_in(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> list[dict
     app: Any = client.app
     services: ApplicationServices = app.state.services
     app.state.services = replace(
-        services, http_sign_in=replace(services.http_sign_in, public_url="https://harness.test")
+        services, http_sign_in=replace(services.http_sign_in, public_url="https://dawkeep.test")
     )
     return forms
 
@@ -207,14 +207,14 @@ def test_signing_in_with_a_browser(client: TestClient, signing_in: list[dict[str
     csrf, _ = setup(client, [])
     created = save(client, csrf, kind="oauth2_user", values=SIGNS_IN).json()
     assert created["signed_in"] is False
-    callback = "https://harness.test/console/api/http-credentials/oauth/callback"
+    callback = "https://dawkeep.test/console/api/http-credentials/oauth/callback"
     assert client.get(f"{CREDENTIALS}/oauth").json() == {"callback_url": callback}
 
     asked = start(client, csrf, created["id"])
     assert (asked["redirect_uri"], asked["scope"], asked["code_challenge_method"]) == (callback, "orders.read", "S256")
     back = f"{CREDENTIALS}/oauth/callback"
     done = client.get(back, params={"state": asked["state"], "code": "c1"}, follow_redirects=False)
-    assert (done.status_code, done.headers["location"]) == (303, "https://harness.test/connections?http_signed_in=1")
+    assert (done.status_code, done.headers["location"]) == (303, "https://dawkeep.test/connections?http_signed_in=1")
     again = client.get(back, params={"state": asked["state"], "code": "c1"}, follow_redirects=False)
     assert "http_sign_in_error=http_sign_in_expired" in again.headers["location"]
 

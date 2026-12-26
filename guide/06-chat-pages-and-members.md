@@ -7,7 +7,7 @@ A standalone page is a full-page chat with a conversation list, at its own addre
 1. In the agent, open **Deployments**, click **Add deployment**, and choose **Standalone page**.
 2. On **Identity**, choose **Who may open this page**:
    - **Public (anyone with the link):** anyone with the address can chat.
-   - **Private (Agent Harness workspace accounts):** only people signed in to this workspace can open it: the owner, admins, and members.
+   - **Private (Dawkeep workspace accounts):** only people signed in to this workspace can open it: the owner, admins, and members.
 3. On **Setup**, make sure **Turned on** is on.
 4. On **Connect**, copy the **Page address** or click **Open**.
 

@@ -33,7 +33,7 @@ from services.channels.contracts import (
 from services.providers.contracts import CredentialValues, FormField
 
 API_BASE = "https://discord.com/api/v10"
-USER_AGENT = "DiscordBot (https://github.com/lehanhhaidang/agent-harness, 1.0)"
+USER_AGENT = "DiscordBot (https://github.com/lehanhhaidang/dawkeep, 1.0)"
 CHECK_TIMEOUT_SECONDS = 10.0
 SEND_TIMEOUT_SECONDS = 20.0
 UPLOAD_TIMEOUT_SECONDS = 120.0

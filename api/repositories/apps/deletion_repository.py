@@ -80,7 +80,7 @@ class SqlAppDeletionStore:
 
 
 def _deletable(session: Session, workspace_id: WorkspaceId, app_id: AppId, *, lock: bool = False) -> App:
-    """Agents the harness made (`App.managed`) count as missing, as on every console route (spec P4-03, item 7)."""
+    """Agents Dawkeep made (`App.managed`) count as missing, as on every console route (spec P4-03, item 7)."""
     statement = select(App).where(App.workspace_id == workspace_id, App.id == app_id, App.managed.is_(None))
     app = session.scalar(statement.with_for_update() if lock else statement)
     if app is None:

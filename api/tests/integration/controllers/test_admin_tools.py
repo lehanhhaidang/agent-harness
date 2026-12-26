@@ -264,7 +264,7 @@ def test_a_provider_key_goes_through_the_secret_form(client: TestClient, migrate
 
 
 def test_a_run_from_another_channel_never_gets_admin_tools(client: TestClient, migrated_engine: Engine) -> None:
-    """Item 7: even when the widget was turned on behind the harness's back."""
+    """Item 7: even when the widget was turned on behind Dawkeep's back."""
     world = World(client)
     world.open_console("create_app")
     with migrated_engine.begin() as connection:

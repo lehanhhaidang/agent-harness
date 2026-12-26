@@ -4,7 +4,7 @@
  */
 
 /** Prefix carried by every postMessage event between the widget iframe and host loader (`public/embed.js`). */
-export const MESSAGE_PREFIX = "harness:";
+export const MESSAGE_PREFIX = "dawkeep:";
 
 /** How long to wait for the host page to answer a token or console-session handshake request. */
 export const HOST_REQUEST_TIMEOUT_MS = 10_000;

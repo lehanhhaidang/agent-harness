@@ -11,7 +11,7 @@ Invariant: a client built here never connects to a denied address unless the ope
 listed its network in `allowed_networks`, and never follows a proxy unless the operator
 set `proxy_url`. Environment proxies (`HTTP_PROXY`, ...) are ignored.
 
-Services the operator runs next to the harness (docling-serve, unstructured-api) are not
+Services the operator runs next to Dawkeep (docling-serve, unstructured-api) are not
 reached through these clients: their URLs come from operator settings, not from anyone
 who could aim them elsewhere, and they live on private addresses that must stay denied
 here.

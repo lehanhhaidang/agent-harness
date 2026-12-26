@@ -66,7 +66,7 @@ class KnowledgeBase(IdMixin, TimestampMixin, TypeBase):
     name: Mapped[str] = mapped_column(String(NAME_LENGTH))
     description: Mapped[str] = mapped_column(LongText, default="")
     managed: Mapped[str | None] = mapped_column(String(32), default=None)
-    """Set on knowledge bases the harness keeps (`setup_agent_guide`, spec P4-03): never listed or edited."""
+    """Set on knowledge bases Dawkeep keeps (`setup_agent_guide`, spec P4-03): never listed or edited."""
     chunk_mode: Mapped[ChunkMode] = mapped_column(EnumText(ChunkMode), default=ChunkMode.GENERAL)
     chunk_settings: Mapped[dict] = mapped_column(JSONColumn, default_factory=dict)
     embedding_provider: Mapped[str | None] = mapped_column(String(PROVIDER_LENGTH), default=None)

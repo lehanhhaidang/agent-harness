@@ -11,7 +11,7 @@ from extensions.celery_setup import task_services
 from libs.caller import WorkspaceId
 from services.evaluation.run_contracts import EvaluationId, QuestionSetId
 from services.evaluation.worker import Progress
-from tasks.base import HarnessTask
+from tasks.base import DawkeepTask
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ BUSY_RETRY_SECONDS = 60
 MAX_BUSY_RETRIES = 60
 
 
-@shared_task(base=HarnessTask, bind=True, name=TASK_ADVANCE_EVALUATION, max_retries=MAX_BUSY_RETRIES)
+@shared_task(base=DawkeepTask, bind=True, name=TASK_ADVANCE_EVALUATION, max_retries=MAX_BUSY_RETRIES)
 def advance_evaluation(self: Task, workspace_id: str, evaluation_id: str) -> str:
     worker = task_services().evaluation_worker
     ids = (WorkspaceId(UUID(workspace_id)), EvaluationId(UUID(evaluation_id)))
@@ -37,7 +37,7 @@ def advance_evaluation(self: Task, workspace_id: str, evaluation_id: str) -> str
     return progress.value
 
 
-@shared_task(base=HarnessTask, bind=True, name=TASK_GENERATE_QUESTIONS, max_retries=MAX_BUSY_RETRIES)
+@shared_task(base=DawkeepTask, bind=True, name=TASK_GENERATE_QUESTIONS, max_retries=MAX_BUSY_RETRIES)
 def generate_questions(self: Task, workspace_id: str, set_id: str) -> str:
     worker = task_services().question_generation_worker
     ids = (WorkspaceId(UUID(workspace_id)), QuestionSetId(UUID(set_id)))

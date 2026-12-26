@@ -73,5 +73,5 @@ it("gives examples that hold no key", () => {
   );
   const config = JSON.parse(mcpConfig("https://chat.example"));
   expect(config.mcpServers.workflows.url).toBe("https://chat.example/v1/mcp");
-  expect(mcpConfig("https://chat.example")).toContain("HARNESS_API_KEY");
+  expect(mcpConfig("https://chat.example")).toContain("DAWKEEP_API_KEY");
 });

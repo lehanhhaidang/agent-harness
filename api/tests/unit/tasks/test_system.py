@@ -12,12 +12,12 @@ from adapters.queue.names import (
     TASK_WORKFLOW_ADVANCE,
     TASK_WORKFLOW_TICK,
 )
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from extensions.celery_setup import build_celery, init_task_services
 from tasks.system import ping
 
 
-def test_ping_reports_health_from_worker_services(settings: HarnessSettings) -> None:
+def test_ping_reports_health_from_worker_services(settings: DawkeepSettings) -> None:
     init_task_services(settings)
 
     assert ping() == "ok"
@@ -30,7 +30,7 @@ def test_ping_fails_loudly_without_worker_services(monkeypatch: pytest.MonkeyPat
         ping()
 
 
-def test_beat_sends_only_tasks_the_workers_know(settings: HarnessSettings) -> None:
+def test_beat_sends_only_tasks_the_workers_know(settings: DawkeepSettings) -> None:
     celery = build_celery(settings)
     celery.loader.import_default_modules()
 

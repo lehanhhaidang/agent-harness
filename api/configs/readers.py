@@ -1,4 +1,4 @@
-"""Optional document readers the operator runs next to the harness (compose profiles `docling`, `unstructured`).
+"""Optional document readers the operator runs next to Dawkeep (compose profiles `docling`, `unstructured`).
 
 Operator-level: workspaces cannot change these. Empty URLs mean the reader is not installed.
 These services are trusted infrastructure on the private network, so they are reached with a

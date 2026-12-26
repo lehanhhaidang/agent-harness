@@ -13,7 +13,7 @@ from libs.caller import AccountId, WorkspaceId
 from services.accounts.contracts import AccessClaims, InvalidSessionError
 
 ALGORITHM = "HS256"
-ISSUER = "agent-harness"
+ISSUER = "dawkeep"
 TOKEN_TYPE = "admin_access"
 
 

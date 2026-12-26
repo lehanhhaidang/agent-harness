@@ -20,7 +20,7 @@ from jwt.algorithms import ECAlgorithm
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import create_app
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from enums.approvals import ApprovalDecision
 from enums.deployments import DeploymentKind
 from enums.mcp import McpAuthKind, McpGrant, McpServerStatus
@@ -516,7 +516,7 @@ class Seeder:
 
 
 @pytest.fixture
-def two(integration_settings: HarnessSettings, session_factory: sessionmaker[Session]) -> Iterator[Two]:
+def two(integration_settings: DawkeepSettings, session_factory: sessionmaker[Session]) -> Iterator[Two]:
     app = create_app(integration_settings.model_copy(update={"PUBLIC_URL": "https://chat.example.com"}))
     with TestClient(app) as first:
         first.post(f"{API}/setup", json=OWNER)

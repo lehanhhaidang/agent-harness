@@ -43,7 +43,7 @@ An agent with **Ask the user**, and the Setup Agent, can ask the person chatting
 
 The answer goes back and the reply continues in the same message. By default, nobody answering within 30 minutes counts as no answer. Visitors who did not sign in can answer questions too.
 
-A form may ask for a key or a password only when Agent Harness itself asks, such as the Setup Agent's provider key form. That field opens its own window: what you type goes straight to the server, is never shown in the chat, and is never given to the AI.
+A form may ask for a key or a password only when Dawkeep itself asks, such as the Setup Agent's provider key form. That field opens its own window: what you type goes straight to the server, is never shown in the chat, and is never given to the AI.
 
 ## The audit log
 

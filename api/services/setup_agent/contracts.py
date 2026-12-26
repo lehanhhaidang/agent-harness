@@ -23,7 +23,7 @@ from services.knowledge.contracts import DocumentId, KnowledgeBaseId
 MANAGED_APP = "setup_agent"
 MANAGED_GUIDE = "setup_agent_guide"
 APP_NAME = "Setup Agent (built-in)"
-GUIDE_NAME = "Agent Harness guide (built-in)"
+GUIDE_NAME = "Dawkeep guide (built-in)"
 APPEARANCE = DeploymentAppearance(title="Setup Agent", launcher_label="Setup Agent")
 """How its chat shows in the Admin UI: named, so it is not mistaken for one of the admin's chatbots. The welcome and
 starter text stay the widget's own, in the Admin UI's language."""

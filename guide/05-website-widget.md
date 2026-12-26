@@ -24,7 +24,7 @@ Anonymous visitors get everything the agent has, so attach only public knowledge
 ```html
 <script src="https://chat.example.com/embed.js"></script>
 <script>
-  const chat = HarnessChat.init({
+  const chat = Dawkeep.init({
     appCode: "6u71KdafzPrT",
     siteKey: "pk_...",                                              // anonymous visitors
     getHostToken: () => fetch("/chat-token").then((r) => r.text()), // signed-in users
@@ -43,14 +43,14 @@ In the chat window, `Enter` sends, `Shift+Enter` adds a new line, **Stop** cance
 
 Use this when your website has its own sign-in and you want the chat to know who the user is: their history follows them, and the prompt can use their name.
 
-How it works: your website's server tells Agent Harness who the user is with a short-lived signed token (an ES256 JWT). Agent Harness checks the signature and reads the user's id from it. Users can never change who they are in the chat.
+How it works: your website's server tells Dawkeep who the user is with a short-lived signed token (an ES256 JWT). Dawkeep checks the signature and reads the user's id from it. Users can never change who they are in the chat.
 
 Everyone admitted gets the same prompt, knowledge, and tools. When staff and customers need different answers or documents, use a separate agent and widget for each. See [09-access-and-security.md](09-access-and-security.md).
 
 ### Steps in the Admin UI
 
 1. **Setup** tab: add your website's origin to **Allowed origins**.
-2. **Keys** tab: click **Generate key pair**. Your browser creates the keys; only the public key is saved in Agent Harness. Copy or **Download .pem** for the **private key** and its **Key ID (kid)** right away, give them to your developer, then click **I stored it**. The private key is shown only once.
+2. **Keys** tab: click **Generate key pair**. Your browser creates the keys; only the public key is saved in Dawkeep. Copy or **Download .pem** for the **private key** and its **Key ID (kid)** right away, give them to your developer, then click **I stored it**. The private key is shown only once.
    - If your company already has keys published at a JWKS URL, you can instead add a public key with **Add public key**, or enter the **JWKS URL** on the **Identity** tab. It must be a public `https` address. An address inside a private network works only when the operator of this server allows that network.
 3. **Identity** tab: under **Host sign-in (JWT)**, optionally set **Issuer** and **Audience**. When set, tokens must carry the same values.
 4. **Connect** tab: copy **User token (Node.js)** or **User token (Python)** for your developer, or use **Copy prompt for AI** to brief a coding assistant. The brief contains no secrets.
@@ -60,7 +60,7 @@ Everyone admitted gets the same prompt, knowledge, and tools. When staff and cus
 
 *For your website's developer.*
 
-- Keep the private key on the server, for example in the `HARNESS_SIGNING_KEY` environment variable.
+- Keep the private key on the server, for example in the `DAWKEEP_SIGNING_KEY` environment variable.
 - Add an endpoint (for example `/chat-token`) that returns a token for the signed-in user, and pass it to `getHostToken`.
 - The token header has `alg: "ES256"` and the `kid`. Its claims:
   - `sub` (required): the user's id in your system. It becomes `{{user.id}}`.

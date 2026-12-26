@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from scripts.reset_password import reset_password
 from services.accounts.contracts import MemberNotFoundError
 
@@ -37,7 +37,7 @@ def test_owner_gives_a_member_a_new_password(client: TestClient) -> None:
 
 
 def test_the_server_command_lets_a_locked_out_owner_back_in(
-    client: TestClient, integration_settings: HarnessSettings
+    client: TestClient, integration_settings: DawkeepSettings
 ) -> None:
     signed_in_owner(client)
     for _ in range(integration_settings.LOGIN_MAX_FAILURES):

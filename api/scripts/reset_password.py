@@ -11,7 +11,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from adapters.auth.passwords import Argon2PasswordHasher
 from adapters.auth.redis_stores import RedisLoginLimiter
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from controllers.console.passwords import NewPassword
 from extensions.database import build_engine, build_session_factory
 from extensions.redis_setup import build_redis
@@ -22,7 +22,7 @@ from services.accounts.password_reset import PasswordResetService
 RULE = "The password needs 8 to 128 characters, with an upper-case letter, a lower-case letter, and a digit."
 
 
-def reset_password(settings: HarnessSettings, email: str, password: str) -> None:
+def reset_password(settings: DawkeepSettings, email: str, password: str) -> None:
     """Raises `MemberNotFoundError` for an unknown email, and `ValidationError` for a password that breaks the rule."""
     checked = TypeAdapter(NewPassword).validate_python(password)
     engine = build_engine(settings.SQLALCHEMY_DATABASE_URI)
@@ -46,7 +46,7 @@ def main() -> None:
     if getpass("New password again: ") != password:
         sys.exit("The passwords do not match. Nothing was changed.")
     try:
-        reset_password(HarnessSettings(), email, password)
+        reset_password(DawkeepSettings(), email, password)
     except ValidationError:
         # Not shown as it is: the message of a `ValidationError` contains the password.
         sys.exit(f"{RULE} Nothing was changed.")

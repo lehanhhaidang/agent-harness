@@ -21,7 +21,7 @@
 ### Put the workspace and owner columns on every owned table
 
 - Category: security
-- Description: The harness is tenant-ready: every owned row belongs to a workspace. A self-hosted install has one default workspace, but the data model and every query already carry `workspace_id`, so multi-tenant hosting can be added later without touching every table. The owner chain (see [SQLAlchemy](BACKEND_SQLALCHEMY.md#scope-every-query-by-its-owner-chain)) must be expressible from the table itself, without joining through other tables.
+- Description: Dawkeep is tenant-ready: every owned row belongs to a workspace. A self-hosted install has one default workspace, but the data model and every query already carry `workspace_id`, so multi-tenant hosting can be added later without touching every table. The owner chain (see [SQLAlchemy](BACKEND_SQLALCHEMY.md#scope-every-query-by-its-owner-chain)) must be expressible from the table itself, without joining through other tables.
 - Suggested fix:
   - Add `workspace_id` (`NOT NULL`, indexed) to every owned table, plus `app_id`, `end_user_id`, or `knowledge_base_id` as the entity requires.
   - Lead composite indexes with `workspace_id`, and include it in unique constraints (a knowledge-base name is unique per workspace, not globally).

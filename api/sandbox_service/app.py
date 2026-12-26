@@ -19,7 +19,7 @@ WAIT_FOR_WORKER_SECONDS = 5.0
 
 
 class RunRequest(BaseModel):
-    """Bounds of last resort; the harness applies the admin's limits."""
+    """Bounds of last resort; Dawkeep applies the admin's limits."""
 
     code: str = Field(max_length=200_000)
     timeout_seconds: float = Field(gt=0, le=MAX_TIMEOUT_SECONDS)
@@ -47,7 +47,7 @@ def create_app() -> FastAPI:
         if not hmac.compare_digest(authorization.encode(), f"Bearer {key}".encode()):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED)
 
-    app = FastAPI(title="Agent Harness sandbox", lifespan=lifespan, openapi_url=None)
+    app = FastAPI(title="Dawkeep sandbox", lifespan=lifespan, openapi_url=None)
 
     @app.get("/health")
     def health() -> dict[str, str]:

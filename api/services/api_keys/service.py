@@ -39,7 +39,7 @@ from services.widget.contracts import (
     PublicAppDirectory,
 )
 
-SECRET_PREFIX = "harness_sk_"
+SECRET_PREFIX = "dawkeep_sk_"
 SECRET_BYTES = 32
 DISPLAY_PREFIX_LENGTH = 12
 MAX_NAME_LENGTH = 128

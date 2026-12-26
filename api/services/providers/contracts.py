@@ -19,9 +19,9 @@ CUSTOM_PROVIDER_PREFIX = "custom:"
 CUSTOM_PROVIDER_NO_KEY = "not-needed"
 """Placeholder passed to the OpenAI SDK when a local endpoint requires no API key."""
 
-MANAGED_PROVIDER = "harness"
+MANAGED_PROVIDER = "dawkeep"
 """Models the system admin lends to a workspace. Nothing in the workspace can change this provider."""
-MANAGED_PROVIDER_LABEL = "Agent Harness"
+MANAGED_PROVIDER_LABEL = "Dawkeep"
 WORKSPACE_REFERENCE = "workspace_id"
 """The only credential of the managed provider: it names the workspace and holds no key."""
 

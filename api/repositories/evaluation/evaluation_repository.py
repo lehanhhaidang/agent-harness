@@ -56,7 +56,7 @@ class SqlEvaluationStore:
         self._sessions = session_factory
 
     def channel(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[Owner, str]:
-        """Created on first use under a lock on the agent's row. Agents the harness manages itself are not offered."""
+        """Created on first use under a lock on the agent's row. Agents Dawkeep manages itself are not offered."""
         with self._sessions.begin() as session:
             app = session.scalar(
                 select(App)

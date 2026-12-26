@@ -4,13 +4,11 @@ An app reads two knowledge bases. It is reached through a widget (anonymous visi
 public and a private standalone page, and the headless API (a server key in blocking and streaming modes, and a
 verified-user key). Runs execute inline with a scripted model that records the prompt it saw, so the checks cover
 what the model saw and what each caller got: the same knowledge on every surface (spec AC-00), identity per
-surface, rate limits per deployment, and the two API modes. The n8n example
-workflow is checked against the API's request schema. The Admin UI console was one more surface until P4-03 made
+surface, rate limits per deployment, and the two API modes. The Admin UI console was one more surface until P4-03 made
 it the Setup Agent's alone.
 """
 
 import json
-import re
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -21,8 +19,7 @@ from fastapi.testclient import TestClient
 from jwt.algorithms import ECAlgorithm
 
 from app import create_app
-from configs import HarnessSettings
-from controllers.v1.chat import ChatMessageRequest
+from configs import DawkeepSettings
 from extensions.application_services import ApplicationServices
 from tests.fakes.chat import CITE_ALL, ScriptedRunner
 from tests.fakes.host_identity import AUDIENCE, ISSUER, KEY_ID, HostIdentity, let_app_reach, running_host
@@ -35,7 +32,6 @@ QUESTION = "nghỉ phép bao nhiêu ngày và cửa hàng mở cửa lúc mấy 
 HOST_ORIGIN = "https://intranet.example"
 MEMBER = {"email": "staff@example.com", "name": "Staff", "password": "Staff-password1", "role": "member"}
 SESSION_ID = "visitor-5f0e2c7a-4b1d-4e8a-9c3f-2d6b8a1e"
-WORKFLOW = Path(__file__).resolve().parents[4] / "docs" / "examples" / "n8n-telegram" / "workflow.json"
 
 
 @pytest.fixture(scope="module")
@@ -45,7 +41,7 @@ def host() -> Iterator[HostIdentity]:
 
 
 @pytest.fixture
-def client(integration_settings: HarnessSettings, tmp_path: Path) -> Iterator[TestClient]:
+def client(integration_settings: DawkeepSettings, tmp_path: Path) -> Iterator[TestClient]:
     settings = integration_settings.model_copy(update={"STORAGE_FILES_ROOT": str(tmp_path / "files")})
     with TestClient(create_app(settings)) as test_client:
         yield test_client
@@ -194,7 +190,7 @@ def callers(world: World, host: HostIdentity) -> dict[str, dict]:
     verified = client.post(
         "/v1/chat/messages",
         json={"query": QUESTION},
-        headers={**bearer(world.verified_key), "X-Harness-User-Token": user_token},
+        headers={**bearer(world.verified_key), "X-Dawkeep-User-Token": user_token},
     )
     assert verified.status_code == 200, verified.text
     results["api verified user"] = {"documents": sorted(s["document_name"] for s in verified.json()["sources"])}
@@ -223,7 +219,7 @@ def test_every_surface_keeps_its_knowledge_identity_and_limits(
     assert len(widget_conversations.json()) == 1
     user_token = host.sign({"sub": "u-1"})
     api_conversations = client.get(
-        "/v1/conversations", headers={**bearer(world.verified_key), "X-Harness-User-Token": user_token}
+        "/v1/conversations", headers={**bearer(world.verified_key), "X-Dawkeep-User-Token": user_token}
     )
     assert len(api_conversations.json()) == 1
     assert widget_conversations.json()[0]["id"] != api_conversations.json()[0]["id"]
@@ -238,35 +234,3 @@ def test_every_surface_keeps_its_knowledge_identity_and_limits(
     again = client.post("/widget/api/chat", json={"query": QUESTION}, headers=bearer(results["public page"]["token"]))
     assert (again.status_code, again.json()["code"]) == (429, "rate_limited")
     widget_chat(client, results["widget anonymous"]["token"])
-
-
-def test_the_n8n_example_sends_a_valid_request_and_holds_no_secret() -> None:
-    raw = WORKFLOW.read_text(encoding="utf-8")
-    workflow = json.loads(raw)
-
-    nodes = {node["name"]: node for node in workflow["nodes"]}
-    assert {node["type"] for node in nodes.values()} == {
-        "n8n-nodes-base.telegramTrigger",
-        "n8n-nodes-base.httpRequest",
-        "n8n-nodes-base.telegram",
-    }
-    request = nodes["Ask Agent Harness"]["parameters"]
-    assert (request["method"], request["url"].endswith("/v1/chat/messages")) == ("POST", True)
-    assert request["genericAuthType"] == "httpHeaderAuth"
-    assert request["options"]["timeout"] > 120_000
-
-    body = request["jsonBody"].removeprefix("=")
-    body = body.replace("{{ JSON.stringify($json.message.text) }}", json.dumps("How many leave days?"))
-    body = body.replace("{{ $json.message.chat.id }}", "123456789")
-    parsed = ChatMessageRequest.model_validate(json.loads(body))
-    assert (parsed.external_user_id, parsed.conversation_id, parsed.response_mode) == (
-        "tg-123456789",
-        "latest",
-        "blocking",
-    )
-    assert workflow["connections"]["Telegram Trigger"]["main"][0][0]["node"] == "Ask Agent Harness"
-    assert workflow["connections"]["Ask Agent Harness"]["main"][0][0]["node"] == "Reply"
-
-    assert "harness_sk_" not in raw
-    assert all("credentials" not in node for node in workflow["nodes"])
-    assert not re.search(r"\d{8,10}:[A-Za-z0-9_-]{35}", raw)

@@ -10,8 +10,8 @@ API_ROOT = Path(__file__).resolve().parents[4]
 PROBE = """
 import sys
 from app import create_app
-from configs import HarnessSettings
-create_app(HarnessSettings(HARNESS_SECRET_KEY=sys.argv[1], _env_file=None))
+from configs import DawkeepSettings
+create_app(DawkeepSettings(DAWKEEP_SECRET_KEY=sys.argv[1], _env_file=None))
 import adapters.evaluation.ragas.scorer
 heavy = ("ragas", "langchain", "langchain_core", "langchain_community", "langchain_openai", "instructor")
 print("LOADED:" + ",".join(sorted({name.split(".")[0] for name in sys.modules} & set(heavy))))

@@ -145,7 +145,7 @@ def _record(row: AppTool, app_name: str) -> AppToolRecord:
 
 
 def _check_target(session: Session, workspace_id: WorkspaceId, data: AppToolInput) -> None:
-    """The app is in the workspace and is not one the harness manages."""
+    """The app is in the workspace and is not one Dawkeep manages."""
     found = session.scalar(
         select(App.id).where(App.workspace_id == workspace_id, App.id == data.app_id, App.managed.is_(None))
     )

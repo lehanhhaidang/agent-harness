@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from fastapi.concurrency import run_in_threadpool
 from fastapi.routing import APIRoute
 
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from controllers.approval_errors import register_approval_error_handlers
 from controllers.body_limits import DEFAULT_BODY_BYTES, tool_import_body_bytes, workflow_body_bytes
 from controllers.channel_hooks import router as channel_hooks_router
@@ -89,7 +89,7 @@ def operation_id(route: APIRoute) -> str:
     return route.name
 
 
-def larger_bodies(settings: HarnessSettings) -> list[tuple[APIRouter, int]]:
+def larger_bodies(settings: DawkeepSettings) -> list[tuple[APIRouter, int]]:
     """Routers whose requests may pass the default limit. Routes that take a file state their own."""
     workflow = workflow_body_bytes(settings.WORKFLOW_MAX_PAYLOAD_MB)
     return [
@@ -103,9 +103,9 @@ def larger_bodies(settings: HarnessSettings) -> list[tuple[APIRouter, int]]:
     ]
 
 
-def create_app(settings: HarnessSettings | None = None) -> FastAPI:
+def create_app(settings: DawkeepSettings | None = None) -> FastAPI:
     """Build the API. `settings` defaults to values read from the environment."""
-    resolved = settings if settings is not None else HarnessSettings()
+    resolved = settings if settings is not None else DawkeepSettings()
     configure_logging(resolved.LOG_LEVEL)
     services = build_application_services(resolved)
 

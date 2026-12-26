@@ -1,6 +1,6 @@
 # Knowledge Bases
 
-A knowledge base is a set of documents a chatbot answers from. When someone asks a question, Agent Harness searches the knowledge bases attached to the agent, gives the best matching excerpts to the model, and the widget can show them as **Sources** under the answer.
+A knowledge base is a set of documents a chatbot answers from. When someone asks a question, Dawkeep searches the knowledge bases attached to the agent, gives the best matching excerpts to the model, and the widget can show them as **Sources** under the answer.
 
 Everyone who can chat with an agent can read every knowledge base attached to it (see "Who may read it" below).
 
@@ -41,7 +41,7 @@ Common warnings:
 
 On **Settings** you can rename the base and change its chunking (including the mode), reader, and embedding model. How a base is searched is set on each agent (see "Using a knowledge base in an agent" below).
 
-Changing the chunking, reader, or embedding model indexes every document again. Agent Harness asks you to confirm first.
+Changing the chunking, reader, or embedding model indexes every document again. Dawkeep asks you to confirm first.
 
 ## Document properties
 

@@ -35,7 +35,7 @@ beforeEach(() => {
   startPlaygroundSession.mockResolvedValue({
     data: { app_code: "play-1", token: "t", expires_in: 60 },
   });
-  window.HarnessChat = {
+  window.Dawkeep = {
     init: (config) => {
       init(config);
       return { destroy };

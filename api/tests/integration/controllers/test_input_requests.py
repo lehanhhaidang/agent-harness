@@ -1,4 +1,4 @@
-"""Input requests end to end (spec P4-01): real PostgreSQL and Redis, a scripted model, `ask_user`, and a harness
+"""Input requests end to end (spec P4-01): real PostgreSQL and Redis, a scripted model, `ask_user`, and a built-in
 tool that asks for a secret. Queued resumes are held back until a test runs them, as a worker would.
 """
 
@@ -67,7 +67,7 @@ class KeyHandler:
 
 @dataclass
 class WithKeyTool:
-    """The app's toolset plus `add_key`, a harness tool that asks for a provider and its key first."""
+    """The app's toolset plus `add_key`, a built-in tool that asks for a provider and its key first."""
 
     inner: RunToolsets
     made: list[ToolCall] = field(default_factory=list)

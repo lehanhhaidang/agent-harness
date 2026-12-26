@@ -69,7 +69,7 @@ class AppInUseError(AppsError):
 
 
 class AppDeletionStore(Protocol):
-    """Scoped by `workspace_id`. Both raise `AppNotFoundError`, also for an app the harness made."""
+    """Scoped by `workspace_id`. Both raise `AppNotFoundError`, also for an app Dawkeep made."""
 
     def inspect(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[tuple[AppUse, ...], int]:
         """What uses the app, and how many conversations it has."""

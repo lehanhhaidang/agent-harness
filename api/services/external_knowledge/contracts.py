@@ -6,8 +6,8 @@ Contract (sources: an established platform's External Knowledge API; ours adds `
 answered by `{records: [{content, score, title, metadata}]}`.
 
 `user` is sent according to the connection's `IdentityMode`. The identity comes from a host-signed
-token that the harness verified, so the external service may filter by it; it authenticates the
-harness itself through the bearer key.
+token that Dawkeep verified, so the external service may filter by it; it authenticates the
+Dawkeep itself through the bearer key.
 """
 
 from collections.abc import Mapping
@@ -32,7 +32,7 @@ MAX_KNOWLEDGE_ID_LENGTH = 512
 class ExternalApiSettings:
     name: str
     endpoint: str
-    """Base URL; the harness appends `/retrieval`."""
+    """Base URL; Dawkeep appends `/retrieval`."""
     api_key: str
     """Plain text on the way in; a masked echo of the stored key keeps it."""
     identity_mode: IdentityMode = IdentityMode.ID

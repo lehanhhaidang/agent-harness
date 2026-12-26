@@ -12,7 +12,7 @@ Run from `api/` (tool configs live there; Python is pinned to 3.13 in `.python-v
 - Unit tests: `uv run pytest tests/unit`; targeted: `uv run pytest tests/unit/<path>`
 - Integration tests (need Docker): `uv run pytest tests/integration`
 - OpenAPI schema: `uv run python -m scripts.export_openapi` writes `openapi.json`, which the web client is generated from; a unit test fails when it is stale. Handler names are the operation ids, so keep them unique and descriptive.
-- Dev server: `uv run uvicorn app:create_app --factory --reload`. Without `HARNESS_SECRET_KEY` (at least 32 characters) in the environment or `api/.env`, a key is generated into `api/storage/secret_key` (git-ignored).
+- Dev server: `uv run uvicorn app:create_app --factory --reload`. Without `DAWKEEP_SECRET_KEY` (at least 32 characters) in the environment or `api/.env`, a key is generated into `api/storage/secret_key` (git-ignored).
 
 CI (`.github/workflows/ci-api.yml`) runs the same checks. Do not start long-running services as part of routine agent work.
 
@@ -63,7 +63,7 @@ Ruff selection, with default thresholds: `B`, `C4`, `E`, `F`, `FURB`, `I`, `N`, 
 
 - An invariant is a condition that every valid state preserves. Document each invariant in the docstring of the module, class, or function that owns it; use a comment for a local invariant.
 - Ports, application services, and repositories document in their docstrings: accepted inputs, required state, results, side effects, raised errors, and which invariants hold after success and after failure. Small private helpers are exempt.
-- The harness's central invariant: **an end user sees and affects only what the agent they talk to was given**: its own knowledge bases and the tools an admin attached and did not block. Every port that touches knowledge or tools states how it preserves this invariant. Per-user access returns as the Access module (spec AC-01).
+- Dawkeep's central invariant: **an end user sees and affects only what the agent they talk to was given**: its own knowledge bases and the tools an admin attached and did not block. Every port that touches knowledge or tools states how it preserves this invariant. Per-user access returns as the Access module (spec AC-01).
 
 ## Skills
 
@@ -90,4 +90,4 @@ The `docs/` guides are authoritative. Use the skills below only for what the gui
 | Injection defense and agent security (P3, P8) | `prompt-injection-defense`, `llm-app-security`, `ai-agent-security` |
 | Prompt caching (P5) | `prompt-caching` |
 
-The agent loop uses Pydantic AI (V2). Do not use `langgraph` or hand-roll a tool-calling loop. Pydantic AI is an adapter detail: application services depend on the harness's own ports and records, never on Pydantic AI types, so the agent runtime stays replaceable. Check the official Pydantic AI docs for current APIs before using one; the skill may lag behind V2.
+The agent loop uses Pydantic AI (V2). Do not use `langgraph` or hand-roll a tool-calling loop. Pydantic AI is an adapter detail: application services depend on Dawkeep's own ports and records, never on Pydantic AI types, so the agent runtime stays replaceable. Check the official Pydantic AI docs for current APIs before using one; the skill may lag behind V2.

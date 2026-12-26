@@ -89,7 +89,7 @@ def operator(client: TestClient, visitor: TestClient) -> Operator:
 
 
 def create_app(visitor: TestClient, model: str) -> tuple[int, dict]:
-    body = {"name": "Helper", "model": {"provider": "harness", "model": model}}
+    body = {"name": "Helper", "model": {"provider": "dawkeep", "model": model}}
     answer = visitor.post(f"{API}/apps", json=body, headers=csrf(visitor))
     return answer.status_code, answer.json()
 
@@ -108,28 +108,28 @@ def draft_prompt(visitor: TestClient, app_id: str) -> None:
 def test_the_provider_appears_with_fixed_models_and_shows_nothing_behind_them(
     visitor: TestClient, operator: Operator
 ) -> None:
-    assert "harness" not in [p["name"] for p in visitor.get(f"{API}/providers").json()]
+    assert "dawkeep" not in [p["name"] for p in visitor.get(f"{API}/providers").json()]
     operator.lend("Fast")
     operator.lend("Search", "embedding", REAL_EMBEDDER)
 
     listed = visitor.get(f"{API}/providers")
-    harness = next(p for p in listed.json() if p["name"] == "harness")
+    managed = next(p for p in listed.json() if p["name"] == "dawkeep")
     embedders = visitor.get(f"{API}/embedding-providers").json()
 
-    assert (harness["label"], harness["is_managed"], harness["configured"]) == ("Agent Harness", True, True)
-    assert (harness["suggested_models"], harness["embedding_models"]) == (["Fast"], ["Search"])
-    assert next(p for p in embedders if p["name"] == "harness")["models"] == ["Search"]
+    assert (managed["label"], managed["is_managed"], managed["configured"]) == ("Dawkeep", True, True)
+    assert (managed["suggested_models"], managed["embedding_models"]) == (["Fast"], ["Search"])
+    assert next(p for p in embedders if p["name"] == "dawkeep")["models"] == ["Search"]
     assert REAL_MODEL not in listed.text
     assert KEY not in operator.client.get(f"{API}/system/credentials").text
     # The operator's own workspace was lent nothing.
-    assert "harness" not in [p["name"] for p in operator.client.get(f"{API}/providers").json()]
+    assert "dawkeep" not in [p["name"] for p in operator.client.get(f"{API}/providers").json()]
 
 
 def test_the_workspace_cannot_change_the_provider_or_pick_another_model(
     visitor: TestClient, operator: Operator
 ) -> None:
     operator.lend("Fast")
-    path, headers = f"{API}/providers/harness", csrf(visitor)
+    path, headers = f"{API}/providers/dawkeep", csrf(visitor)
 
     refused = [
         visitor.get(f"{path}/credentials"),
@@ -185,11 +185,11 @@ def test_a_new_model_behind_the_name_is_used_at_once(visitor: TestClient, operat
 def test_embeddings_are_counted_and_keep_their_model_while_used(visitor: TestClient, operator: Operator) -> None:
     model = operator.lend("Search", "embedding", REAL_EMBEDDER)
     checked = visitor.post(
-        f"{API}/embedding-providers/harness/check", json={"model": "Search"}, headers=csrf(visitor)
+        f"{API}/embedding-providers/dawkeep/check", json={"model": "Search"}, headers=csrf(visitor)
     ).json()
     assert (checked["ok"], checked["dimension"], operator.view()["used_tokens"]) == (True, 2, 7)
 
-    embedding = {"provider": "harness", "model": "Search"}
+    embedding = {"provider": "dawkeep", "model": "Search"}
     kb = {"name": "Docs", "embedding": embedding}
     created = visitor.post(f"{API}/knowledge-bases", json=kb, headers=csrf(visitor))
     assert created.status_code == 201, created.text
@@ -213,17 +213,17 @@ def test_vectors_of_the_model_before_are_not_reused(visitor: TestClient, operato
     model = operator.lend("Search", "embedding", REAL_EMBEDDER)
     services: ApplicationServices = visitor.app.state.services  # pyrefly: ignore[missing-attribute]
     workspace_id = WorkspaceId(UUID(visitor.get(f"{API}/me").json()["workspace_id"]))
-    request = EmbedDocumentsRequest(workspace_id, "harness", "Search", ["Refunds take 5 days."])
+    request = EmbedDocumentsRequest(workspace_id, "dawkeep", "Search", ["Refunds take 5 days."])
 
     services.embeddings.embed_documents(request)
-    services.embeddings.embed_query(workspace_id, "harness", "Search", "refunds")
+    services.embeddings.embed_query(workspace_id, "dawkeep", "Search", "refunds")
     assert services.embeddings.embed_documents(request).cached == 1
 
     body = {"credential_id": operator.credential["id"], "upstream_model": "text-embedding-3-large"}
     operator.client.put(f"{operator.workspace}/models/{model['id']}", json=body, headers=csrf(operator.client))
 
     assert services.embeddings.embed_documents(request).cached == 0
-    assert services.embeddings.embed_query(workspace_id, "harness", "Search", "refunds").cached == 0
+    assert services.embeddings.embed_query(workspace_id, "dawkeep", "Search", "refunds").cached == 0
     assert seen[-1] == (KEY, "text-embedding-3-large")
 
 
@@ -243,7 +243,7 @@ def test_a_used_model_is_removed_only_when_forced(visitor: TestClient, operator:
     assert operator.client.delete(path, params={"force": True}, headers=headers).status_code == 204
     assert operator.client.delete(key, headers=headers).status_code == 204
     assert ask(visitor, operator, app_id)[-1][1] == "error"
-    assert "harness" not in [p["name"] for p in visitor.get(f"{API}/providers").json()]
+    assert "dawkeep" not in [p["name"] for p in visitor.get(f"{API}/providers").json()]
 
 
 def test_names_and_kinds_are_checked(operator: Operator) -> None:

@@ -1,7 +1,7 @@
 """Alembic environment.
 
 The database URL comes from the `sqlalchemy.url` option when a caller sets it
-(tests do), otherwise from the harness settings.
+(tests do), otherwise from the Dawkeep settings.
 """
 
 from logging.config import fileConfig
@@ -10,7 +10,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 import models
-from configs import HarnessSettings
+from configs import DawkeepSettings
 from models.base import is_runtime_table
 
 config = context.config
@@ -29,7 +29,7 @@ def _database_url() -> str:
     configured = config.get_main_option("sqlalchemy.url")
     if configured:
         return configured
-    return HarnessSettings().SQLALCHEMY_DATABASE_URI
+    return DawkeepSettings().SQLALCHEMY_DATABASE_URI
 
 
 def run_migrations_offline() -> None:

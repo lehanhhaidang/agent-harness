@@ -22,7 +22,7 @@ MODULES = (
 MANIFEST = SandboxManifest(
     name="monty",
     label="Built-in Python (Monty)",
-    description="A safe Python interpreter that comes with Agent Harness: a subset of Python with part of the standard "
+    description="A safe Python interpreter that comes with Dawkeep: a subset of Python with part of the standard "
     "library, no extra packages, no files, and no network.",
     model_note=f"The interpreter runs a subset of Python. Only these modules exist: {MODULES}. Any other import fails, "
     "including the rest of the standard library. Not supported: yield (generator expressions work), del, super(), "

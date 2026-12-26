@@ -9,7 +9,7 @@ from adapters.queue.names import TASK_CHAT_COMPACT, TASK_CHAT_RESUME, TASK_CHAT_
 from extensions.application_services import ApplicationServices
 from extensions.celery_setup import task_services
 from services.chat.contracts import RunId
-from tasks.base import HarnessTask
+from tasks.base import DawkeepTask
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +17,7 @@ RESUME_RETRY_SECONDS = 30
 RESUME_MAX_RETRIES = 40
 
 
-@shared_task(base=HarnessTask, name=TASK_CHAT_RUN)
+@shared_task(base=DawkeepTask, name=TASK_CHAT_RUN)
 def run_chat(run_id: str) -> None:
     services = task_services()
     run = RunId(UUID(run_id))
@@ -32,7 +32,7 @@ def run_chat(run_id: str) -> None:
         _reply_in_channel(services, run)
 
 
-@shared_task(base=HarnessTask, bind=True, name=TASK_CHAT_RESUME, max_retries=RESUME_MAX_RETRIES)
+@shared_task(base=DawkeepTask, bind=True, name=TASK_CHAT_RESUME, max_retries=RESUME_MAX_RETRIES)
 def resume_chat(self: Task, run_id: str) -> None:
     """Continue a run after its approvals (spec P3-07). Idempotent: the use case claims the paused run.
 
@@ -48,7 +48,7 @@ def resume_chat(self: Task, run_id: str) -> None:
         raise self.retry(countdown=RESUME_RETRY_SECONDS)
 
 
-@shared_task(base=HarnessTask, name=TASK_CHAT_COMPACT)
+@shared_task(base=DawkeepTask, name=TASK_CHAT_COMPACT)
 def compact_conversation(run_id: str) -> None:
     """Summarize the older turns of a finished run's conversation (spec P4-15). Not retried: the next answer asks
     again."""
