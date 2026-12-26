@@ -1,31 +1,65 @@
+<div align="center">
+
 # Agent Harness
 
-A chatbot harness you can run yourself next to your own project, or (later) offer as a hosted service that many people and websites sign up for. You embed a chat widget with a script tag and configure everything else in an Admin UI: model providers, agents and their prompts, knowledge bases, and (as the roadmap progresses) tools with human approval and evaluation.
+**Build AI agents, run them on your own server, and keep a person in charge.**
 
-> **Status:** early and built for the author's own projects first. Today each install serves one workspace (self-hosted). Phases P0 (running skeleton) and P1 (knowledge) are done; P2 (measurement) is next. Hosting one install for many workspaces, with sign-up and quotas, is P8. See the [roadmap](#roadmap).
+Give an agent your documents and your tools, then let people reach it on your website, in Telegram or Discord, or through an API.
+Draw the fixed parts of a job as a workflow, and let the agent handle the parts that need judgment.
 
-## Why
+[![CI (api)](https://github.com/lehanhhaidang/agent-harness/actions/workflows/ci-api.yml/badge.svg?branch=develop)](https://github.com/lehanhhaidang/agent-harness/actions/workflows/ci-api.yml)
+[![CI (web)](https://github.com/lehanhhaidang/agent-harness/actions/workflows/ci-web.yml/badge.svg?branch=develop)](https://github.com/lehanhhaidang/agent-harness/actions/workflows/ci-web.yml)
 
-- **Verified end-user identity.** Your backend signs a short-lived ES256 JWT; the harness checks it against your JWKS and never trusts identity typed into the chat.
-- **Scoped retrieval.** Every search is limited to the agent's own knowledge bases inside the SQL query, so a user never receives a chunk from another agent's documents, and the model never sees one either. Separate audiences get separate agents until per-user access arrives.
-- **Answers that cite their sources.** The widget shows which documents an answer drew on, with numbered excerpts and pages.
-- **Self-hosted now, a hosted service later.** Every row and every query already carries its workspace, so one install can become a multi-tenant service (P8) without rewriting the data model.
-- **Measured, not guessed** (P2). Evaluation, tracing, and cost are meant to be first-class features of the self-hosted product.
+[Quick start](#quick-start) · [What it does](#what-it-does) · [How it works](#how-it-works) · [User guide](guide/README.md) · [Modules](docs/modules/README.md)
 
-## What works today
+</div>
 
-| Area | Features |
-|---|---|
-| Chat | Streaming over SSE with reconnect, conversations, prompts with draft, publish, and history, token usage per app |
-| Widget | Script loader and cross-origin iframe, origin allowlist, anonymous visitors with a public site key, signed-in visitors with a host JWT, sources under each answer |
-| Models | OpenAI and OpenRouter plugins; provider keys encrypted with the master key; an SSRF-safe client for every call to an admin-set URL |
-| Knowledge | Knowledge bases with general or parent-child chunks; a built-in reader for PDF, DOCX, XLSX, CSV, TXT, Markdown, and HTML; optional Docling and Unstructured readers with OCR; background indexing |
-| Search | Vector (pgvector, HNSW), keyword (our own tokenizer for Vietnamese, English, Chinese, and Japanese), and weighted hybrid scoring; score threshold and top K; external knowledge services over a simple HTTP contract |
-| Admin UI | Setup and sign-in, members, providers, agents, prompt editor, knowledge base wizard with chunk preview, documents and chunks, external connections, a retrieval playground |
+![A workflow finds new jobs, lets an agent score each one, and sends a report to Telegram](docs/images/workflow.webp)
+
+<p align="center"><sub>A daily job report: the workflow collects jobs, an agent scores each one, and the report arrives in Telegram. Recorded on sample jobs.</sub></p>
+
+> **Status:** a personal project in active development. There is no release yet, and `develop` is the current version. See [what is not built yet](docs/modules/not-built-yet.md).
+
+## What it does
+
+### One agent, many places
+
+Choose a model, write a prompt, and publish it. The same agent answers in a website widget, on its own chat page, in Telegram and Discord, and through an API. Each place has its own access rules and limits.
+
+![The same question answered in a website widget, a chat page, Telegram, Discord, and a terminal](docs/images/places.webp)
+
+### Answers from your documents, with sources
+
+Upload PDF, Word, Excel, CSV, Markdown, HTML, or text files. The agent searches them by meaning and by exact words, in English, Vietnamese, Chinese, and Japanese. A number after a statement opens the passage it came from.
+
+![An agent answers a question and shows the passage behind its answer](docs/images/knowledge.webp)
+
+### Tools, with a person in charge
+
+An agent can search the web, call an API, run Python in a sandbox, use MCP servers, ask another agent, or start a workflow. Each tool is allowed, blocked, or has to ask first. When it has to ask, the agent stops, waits for a person, and then carries on.
+
+![An agent asks to read a web page, a person approves, and the agent answers](docs/images/approval.webp)
+
+### Workflows for the fixed steps
+
+Build a workflow on a canvas, test one step at a time, and publish a version. It can start on a schedule, from a webhook, a form, a chat message, an event stream, an API call, or an agent. Every run keeps the input and output of each step.
+
+### Know whether a change made it better
+
+Give the agent a list of questions and let another model score the answers. Compare two prompts or two models before anyone sees the change.
+
+![Average scores of two variants, side by side](docs/images/evaluation.webp)
+
+### And also
+
+- **A Setup Agent** in the Admin UI that creates an agent, its knowledge, and its widget by chatting with you.
+- **Several workspaces** on one server, with sign-up, quotas, and models lent by the system admin without showing the key.
+- **An audit log** of tool calls, approvals, and changes to tools.
+- **An interface in English and Vietnamese**, light and dark.
 
 ## Quick start
 
-Requirements: Docker with Compose, and an OpenAI or OpenRouter API key for chatting.
+You need Docker with Compose, and an API key of OpenAI, OpenRouter, or another OpenAI-compatible service.
 
 ```bash
 git clone https://github.com/lehanhhaidang/agent-harness.git
@@ -34,32 +68,51 @@ cp .env.example .env      # set DB_PASSWORD and REDIS_PASSWORD; leave the rest f
 docker compose up -d --build
 ```
 
-Then open <http://localhost:3000>:
+Open <http://localhost:3000>, then:
 
-1. Create the owner account (first-run setup).
-2. Add a provider key under **Settings > Model providers**.
-3. Create an agent, write and publish its prompt, and choose a model.
-4. Optionally create a knowledge base under **Knowledge** and attach it to the agent.
-5. Embed the widget (below), or try it on the dev host page: `docker compose --profile dev up -d`, then open <http://localhost:8080>.
+1. Create the owner account.
+2. Enter your provider key in the Setup Agent's welcome form, and tell it what you want to build. Or do it by hand under **Settings > Model providers** and **Agents**.
+3. Open the agent's **Deployments** to put it on a website, a chat page, Telegram, Discord, or behind an API.
 
-`HARNESS_SECRET_KEY` is generated on first start and kept in the `harness-storage` volume. Back that volume up with the database: losing the key makes stored provider keys unreadable.
+The [user guide](guide/README.md) covers every page of the Admin UI.
 
-### Optional document readers
+> [!IMPORTANT]
+> The first start creates a master key and keeps it in the `harness-storage` volume. Back that volume up together with the database: without the key, saved provider keys cannot be read.
 
-For scanned PDFs, start a reader with OCR and point the API at it in `.env`:
+<details>
+<summary><b>Read scanned documents (OCR)</b></summary>
+
+<br>
+
+Start one of the optional readers, then point the API at it in `.env`. Both images are large: about 8 GB for Docling and 32 GB for Unstructured.
 
 ```bash
-docker compose --profile unstructured up -d   # or --profile docling
+docker compose --profile docling up -d        # or --profile unstructured
 ```
 
 ```env
-UNSTRUCTURED_API_URL=http://unstructured:8000
-# DOCLING_SERVE_URL=http://docling:5001
+DOCLING_SERVE_URL=http://docling:5001
+# UNSTRUCTURED_API_URL=http://unstructured:8000
 ```
 
-Both images are large (several GB). For scanned Vietnamese text, Unstructured gave the best results in our tests.
+For scanned Vietnamese text, Unstructured gave the best results in our tests.
 
-## Embed the widget
+</details>
+
+<details>
+<summary><b>Open it to the internet</b></summary>
+
+<br>
+
+- Serve it over https, and set `PUBLIC_URL` and `COOKIE_SECURE=true` in `.env`. A Cloudflare Tunnel can be started with `--profile tunnel`.
+- Sign-up is off by default. Before turning it on, set quotas under **Settings**.
+- Read [access and security](guide/09-access-and-security.md) first.
+
+</details>
+
+## Use it from your project
+
+**On a website.** Copy the code from the widget's deployment page:
 
 ```html
 <script src="https://chat.example.com/embed.js"></script>
@@ -72,27 +125,71 @@ Both images are large (several GB). For scanned Vietnamese text, Unstructured ga
 </script>
 ```
 
-Add your page's origin to the app's allowed origins. For signed-in visitors, your backend returns a short-lived ES256 JWT with the issuer and audience configured on the app, and serves its public key as a JWKS. Details: [docs/WIDGET_EMBED.md](docs/WIDGET_EMBED.md).
+For signed-in visitors, your server signs a short-lived token, so nobody can change who they are by typing in the chat. Details: [website widget](guide/05-website-widget.md).
 
-## Architecture
+**From a server.** Create an API deployment and a key:
 
-```text
-host page ──script──▶ web (Next.js: Admin UI + widget) ──▶ api (FastAPI) ──▶ PostgreSQL + pgvector
-                                                              │      ▲
-                                                              ▼      │ SSE via Redis Streams
-                                                            Redis ◀── worker (Celery: chat runs, indexing)
-                                                              ▲
-                                                              └──── beat (one only: approval timeouts)
+```bash
+curl https://chat.example.com/v1/chat/messages \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "What is your return policy?"}'
 ```
 
-- `api/`: Python 3.13, FastAPI, SQLAlchemy, Alembic, Celery, Pydantic AI. Ports and adapters: use cases in `services/`, infrastructure in `adapters/` and `repositories/`, wiring in `extensions/application_services.py`. See [docs/BACKEND_ARCHITECTURE.md](docs/BACKEND_ARCHITECTURE.md).
-- `web/`: Next.js (App Router), TypeScript, TanStack Query, a client generated from the API's OpenAPI schema. See [docs/FRONTEND_ARCHITECTURE.md](docs/FRONTEND_ARCHITECTURE.md).
-- `docker/`: the compose file, the env example, and the dev host page.
-- `guide/`: the user guide for admins, also the knowledge base of the built-in Setup Agent.
+Workflows can be called the same way, and offered to MCP clients at `/v1/mcp`. Details: [server API](guide/07-server-api.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+  people["Website · chat page<br>Telegram · Discord · API"] --> api
+  admin["Admin UI"] --> api
+  api["api<br>FastAPI"] <--> redis[("Redis<br>queue and live events")]
+  redis <--> worker["worker<br>agents, workflows, indexing"]
+  api --> pg[("PostgreSQL<br>data, vectors, full text")]
+  worker --> pg
+  worker --> models["Model providers"]
+  worker --> tools["Tools, MCP servers,<br>other services"]
+  worker --> sandbox["sandbox<br>model-written Python"]
+```
+
+- **The API never waits for a model.** A worker runs the agent and streams the answer through Redis, so a client can reconnect and continue where it stopped.
+- **Waiting costs nothing.** A run that waits for a person is saved and frees its worker, even for days.
+- **Actions do not repeat by accident.** When a worker dies in the middle of an action, the result is reported as unknown instead of being tried again.
+- **Outbound requests are guarded.** Addresses typed by an admin or chosen by a model cannot reach internal services unless the operator allows it.
+- **Policies belong to the admin.** Code ships suggested defaults, not fixed rules.
+
+| Part | Built with |
+|---|---|
+| Backend | Python 3.13, FastAPI, SQLAlchemy, Celery, Pydantic AI |
+| Data | PostgreSQL with pgvector, Redis |
+| Web | Next.js, React, TypeScript, Tailwind CSS, TanStack Query, React Flow |
+| Quality | Ruff, Pyrefly, import-linter, pytest with Testcontainers, Vitest, Ragas |
+
+## Documentation
+
+| Read | To learn |
+|---|---|
+| [User guide](guide/README.md) | How to set up and use everything in the Admin UI |
+| [Modules](docs/modules/README.md) | What each part does, the techniques behind it, where the ideas came from, and what to know before changing it |
+| [Not built yet](docs/modules/not-built-yet.md) | Planned work and known gaps |
+| [Backend](docs/BACKEND_ARCHITECTURE.md) and [frontend](docs/FRONTEND_ARCHITECTURE.md) architecture | How the code is organized |
+| [Testing](docs/TESTING.md) | How the tests work |
 
 ## Development
 
-Backend (from `api/`, needs [uv](https://docs.astral.sh/uv/)):
+```text
+api/      Python backend and workers
+web/      Admin UI and chat widget
+docker/   Compose file, environment example, a test host page
+docs/     Architecture and modules
+guide/    User guide, also the knowledge of the Setup Agent
+```
+
+<details>
+<summary><b>Backend commands</b> (from <code>api/</code>, needs <a href="https://docs.astral.sh/uv/">uv</a>)</summary>
+
+<br>
 
 ```bash
 uv sync
@@ -100,11 +197,16 @@ uv run ruff format . && uv run ruff check --fix .
 uv run pyrefly check
 uv run lint-imports
 uv run pytest tests/unit
-uv run pytest tests/integration     # needs Docker (testcontainers)
+uv run pytest tests/integration     # needs Docker
 uv run uvicorn app:create_app --factory --reload
 ```
 
-Web (from `web/`, needs pnpm):
+</details>
+
+<details>
+<summary><b>Web commands</b> (from <code>web/</code>, needs pnpm)</summary>
+
+<br>
 
 ```bash
 pnpm install
@@ -113,18 +215,6 @@ pnpm lint && pnpm typecheck && pnpm test
 pnpm api:generate                   # after `uv run python -m scripts.export_openapi` in api/
 ```
 
-Contributor rules (branches, commits, specs, coding style) are in [AGENTS.md](AGENTS.md), [api/AGENTS.md](api/AGENTS.md), and [web/AGENTS.md](web/AGENTS.md).
+</details>
 
-## Roadmap
-
-| Phase | Scope | Status |
-|---|---|---|
-| P0 | Running skeleton: chat, widget, JWT, Admin UI | Done |
-| P1 | Knowledge bases, hybrid search, citations | Done |
-| P2 | Deployments and API: headless API, standalone chat page, rate limits | Done |
-| P3 | Tools, agent, and human approval (MCP over HTTP) | Next |
-| P4 | Agents everywhere: setup agent, scheduled agents, canvas workflows, channel connectors, Agent Harness as an MCP server | |
-| P5 | Model operations: fallbacks, key rotation, caching statistics | |
-| P6 | Multi-tenant hosting: one install as a hosted service, with sign-up, workspaces, and quotas | |
-| P7 | Measurement: evaluation with Ragas, prompt and model comparison, Langfuse tracing | Evaluation and comparison done |
-| P8 | Content defense: moderation and prompt-injection checks | |
+Rules for branches, commits, and code are in [AGENTS.md](AGENTS.md), [api/AGENTS.md](api/AGENTS.md), and [web/AGENTS.md](web/AGENTS.md).
