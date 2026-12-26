@@ -70,6 +70,8 @@
     "external_call_failed": "Không kết nối được dịch vụ ngoài hoặc key bị từ chối.",
     "empty_file": "File rỗng.",
     "file_too_large": "File vượt giới hạn tải lên.",
+    "file_unpacks_too_large": "File bung ra lớn hơn mức máy chủ đọc được. Hãy tách thành nhiều file nhỏ hơn.",
+    "preview_busy": "Đang xem trước các file khác. Hãy thử lại sau ít giây.",
     "file_type_not_allowed": "Loại file này không được phép.",
     "file_content_mismatch": "Nội dung file không khớp với loại file.",
     "document_not_found": "Tài liệu không tồn tại.",

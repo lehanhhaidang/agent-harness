@@ -35,6 +35,8 @@ An admin uploads documents to a **knowledge base**. When someone asks a question
 | Embeddings | The workspace's own embedding model | Reuses the saved keys |
 | Cost | Vectors cached by the SHA-256 of the text | Indexing again does not pay for unchanged text |
 | Temporary failures | Up to 5 retries per batch, then a later task continues | A long document survives rate limits |
+| Compressed files | What a DOCX or XLSX unpacks to is limited before it is read | A small file cannot fill the memory of the worker or the API |
+| A worker that dies | The document is tried once more, then marked as failed | One file cannot stop the worker again and again |
 
 ### Searching and answering
 
@@ -74,6 +76,7 @@ Admin UI: `web/src/features/knowledge/`. User guide: [knowledge bases](../../gui
 | Rule | Where it lives |
 |---|---|
 | Workspace, knowledge base, enabled state, and property conditions are filtered inside the search query, never afterwards | `_ACCESS` in `pgvector_index.py` |
+| An Office file is checked with `check_unpacked_size` before any library opens it | `services/files/checks.py` |
 | Documents and questions use the same normalization and tokenizer | `domain/ingestion/text.py`, `domain/ingestion/tokens.py` |
 | The passages and index rows of a document are replaced in one transaction | `services/ingestion/indexing.py` |
 | The score threshold is applied last, after combining and reranking | `services/retrieval/service.py` |

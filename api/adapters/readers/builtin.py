@@ -10,6 +10,8 @@ from adapters.readers.documents import read_docx, read_html, read_pdf
 from adapters.readers.spreadsheets import read_csv, read_xlsx
 from adapters.readers.text_decoding import decode_text
 from domain.ingestion.chunking import Section
+from services.files.checks import check_unpacked_size
+from services.files.contracts import FileUnpacksTooLargeError
 from services.ingestion.contracts import ExtractedDocument, ReadError, ReadFailure
 
 _READERS: dict[str, Callable[[bytes], list[Section]]] = {
@@ -32,6 +34,10 @@ class BuiltinReader:
         reader = _READERS.get(normalized)
         if reader is None:
             raise ReadError(ReadFailure.UNSUPPORTED)
+        try:
+            check_unpacked_size(normalized, data)
+        except FileUnpacksTooLargeError as error:
+            raise ReadError(ReadFailure.TOO_LARGE) from error
         sections = [s for s in reader(data) if s.text.strip()]
         if not sections:
             raise ReadError(ReadFailure.NO_TEXT)

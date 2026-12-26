@@ -89,6 +89,10 @@ class FileContentMismatchError(FilesError):
         self.extension = extension
 
 
+class FileUnpacksTooLargeError(FilesError):
+    message = "The file unpacks to more data than this server reads. Split it into smaller files."
+
+
 class StoredFileMissingError(FilesError):
     message = "The stored file no longer exists."
 

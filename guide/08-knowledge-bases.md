@@ -8,7 +8,7 @@ Everyone who can chat with an agent can read every knowledge base attached to it
 
 Open **Knowledge** and click **Create knowledge base**. The wizard has three steps.
 
-1. **Upload:** drop files or click to choose them. Supported: PDF, DOCX, XLSX, CSV, TXT, Markdown, and HTML, up to 100 MB per file by default (an admin can set a lower limit). You can also **Create an empty knowledge base** and upload later.
+1. **Upload:** drop files or click to choose them. Supported: PDF, DOCX, XLSX, CSV, TXT, Markdown, and HTML, up to 100 MB per file by default (an admin can set a lower limit). DOCX and XLSX files are compressed, so they also have a limit on what they unpack to: 200 MB in all, with at most 20 MB of text and formatting in a DOCX and 50 MB in an XLSX. Split a larger file. You can also **Create an empty knowledge base** and upload later.
 2. **Settings:**
    - **Chunking:** how documents are cut into pieces (chunks) for search. You can change it later on **Settings**, which indexes every document again.
      - **General:** each chunk is searched and returned as it is (default 500 characters, 50 overlapping). Good for most guides and FAQs.

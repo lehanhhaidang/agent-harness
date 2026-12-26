@@ -3,8 +3,10 @@
 import pytest
 
 from adapters.workflows.spreadsheets import Spreadsheets
+from enums.evaluation import QuestionFileProblem
 from services.evaluation.question_files import read_questions, template
 from services.evaluation.run_contracts import InvalidQuestionFileError, Question
+from services.files import checks
 
 BOOKS = Spreadsheets()
 
@@ -65,3 +67,12 @@ def test_a_file_that_cannot_be_used_says_why(data: bytes, name: str, words: str)
     with pytest.raises(InvalidQuestionFileError) as raised:
         read(data, name, max_rows=3)
     assert words in raised.value.message
+
+
+def test_a_workbook_that_unpacks_to_too_much_is_too_large(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(checks, "MAX_TEXT_BYTES", {"xlsx": 100})
+
+    with pytest.raises(InvalidQuestionFileError) as raised:
+        read(BOOKS.write([["question"], ["Hi"]]), "q.xlsx")
+
+    assert raised.value.reason is QuestionFileProblem.TOO_LARGE
