@@ -145,6 +145,7 @@ from services.providers.contracts import (
     ModelNotAvailableError,
     ProviderManagedError,
     ProvidersError,
+    SecretNeededForNewAddressError,
     UnknownProviderError,
 )
 from services.quotas.contracts import (
@@ -315,6 +316,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     CustomProviderNotFoundError: (status.HTTP_404_NOT_FOUND, "custom_provider_not_found"),
     CustomProviderSlugTakenError: (status.HTTP_409_CONFLICT, "custom_provider_exists"),
     CredentialsNotConfiguredError: (status.HTTP_404_NOT_FOUND, "credentials_not_configured"),
+    SecretNeededForNewAddressError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "secret_needed_for_new_address"),
     InvalidCredentialsInputError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_credentials_input"),
     UnknownToolPluginError: (status.HTTP_404_NOT_FOUND, "tool_plugin_not_found"),
     UnknownToolError: (status.HTTP_404_NOT_FOUND, "tool_not_found"),

@@ -94,6 +94,7 @@ describe("Agent ToolPicker grid", () => {
           help: null,
           placeholder: null,
           options: [],
+          is_address: false,
         },
       ],
     });

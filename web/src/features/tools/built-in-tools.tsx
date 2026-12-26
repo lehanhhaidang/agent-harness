@@ -4,7 +4,12 @@ import { Wrench } from "lucide-react";
 import { useState, type FormEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { CredentialField, readCredentialValues } from "@/features/providers";
+import {
+  CredentialField,
+  readCredentialValues,
+  StoredSecrets,
+  storedSecrets,
+} from "@/features/providers";
 import { type ToolPluginResponse, useApiErrorText } from "@/shared/api";
 import {
   Badge,
@@ -168,9 +173,11 @@ function CredentialsForm({
       onSubmit={submit}
       className="flex flex-col gap-4 rounded-control border border-border p-4"
     >
-      {plugin.credential_schema.map((field) => (
-        <CredentialField key={field.name} field={field} value={stored?.[field.name]} />
-      ))}
+      <StoredSecrets {...storedSecrets(plugin.credential_schema, stored)}>
+        {plugin.credential_schema.map((field) => (
+          <CredentialField key={field.name} field={field} value={stored?.[field.name]} />
+        ))}
+      </StoredSecrets>
       <FormError>{check.isError ? errorText(check.error) : null}</FormError>
       <FormError>{failed ? t("tools.checkFailed") : null}</FormError>
       {check.data?.ok ? (

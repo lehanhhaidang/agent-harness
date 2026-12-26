@@ -13,6 +13,7 @@ from enums.tools import ApiAuthType, ParameterLocation, ToolSource
 from libs.caller import AccountId, AdminCaller, WorkspaceId
 from providers.registry import ToolCatalog
 from services.chat.contracts import ToolCall
+from services.providers.contracts import SecretNeededForNewAddressError
 from services.providers.credentials import mask_secret
 from services.tools.contracts import UnknownToolError
 from services.tools.custom import CustomToolLimits, CustomToolService, DocumentSource, SaveHttpTool, SaveImport
@@ -325,3 +326,32 @@ def test_the_registry_falls_back_to_custom_tools(service) -> None:
     assert [d.name for d in registry.definitions(caller.workspace_id)] == ["shop_api__getOrder"]
     with pytest.raises(UnknownToolError):
         registry.run_tool("shop_api__nope", {}, ctx)
+
+
+@pytest.mark.parametrize("auth", [None, replace(KEY, value=mask_secret(KEY.value))], ids=["left out", "masked"])
+def test_the_stored_auth_of_an_import_is_not_sent_to_a_new_server(service, auth) -> None:
+    caller = admin()
+    record = service.create_import(caller, save())
+
+    with pytest.raises(SecretNeededForNewAddressError):
+        service.update_import(caller, record.id, save(auth=auth, server_url="https://elsewhere.example.com"))
+
+    moved = service.update_import(caller, record.id, save(auth=KEY, server_url="https://elsewhere.example.com"))
+    assert moved.server_url == "https://elsewhere.example.com"
+
+
+def test_an_http_tool_keeps_its_secrets_on_the_same_server_only(service) -> None:
+    caller = admin()
+    record = service.create_http_tool(caller, SaveHttpTool(form=WEATHER, auth=None))
+    echoed = replace(WEATHER, headers={"X-Team-Key": mask_secret("team-secret-12345")})
+    path = replace(echoed, url=WEATHER.url.replace("/v1/", "/v2/"))
+    moved = replace(echoed, url=WEATHER.url.replace("weather.", "elsewhere."))
+
+    service.update_http_tool(caller, record.id, SaveHttpTool(form=path, auth=None))
+    with pytest.raises(SecretNeededForNewAddressError):
+        service.update_http_tool(caller, record.id, SaveHttpTool(form=moved, auth=None))
+
+    entered = replace(moved, headers={"X-Team-Key": "another-secret-678"})
+    assert service.update_http_tool(caller, record.id, SaveHttpTool(form=entered, auth=None)).server_url == (
+        "https://elsewhere.example.com"
+    )

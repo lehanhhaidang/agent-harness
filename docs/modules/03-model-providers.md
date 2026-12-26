@@ -45,6 +45,7 @@ Connects the workspace to AI models. An admin saves a key once, and agents, work
 |---|---|
 | A plugin never reads settings or the database; it is given decrypted credentials | `services/providers/contracts.py` |
 | A saved key is never returned, only a masked form | `services/providers/credentials.py` |
+| A saved secret is sent only to the address it was entered for. Mark a form's address fields with `is_address`; code with its own form uses `same_address` | `merge_and_validate` |
 | The real vendor, model, address, and key behind a lent model never reach the workspace, errors included | `providers/managed.py` |
 | Every use of a lent model is checked against the monthly tokens and counted; rerank reports no tokens, so it adds none | `providers/managed.py` |
 | Provider failures become a `ProviderErrorKind`; callers never read a vendor's text | `providers/model/base.py` |

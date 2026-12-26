@@ -5492,6 +5492,11 @@
             ],
             "title": "Help"
           },
+          "is_address": {
+            "description": "Where the secrets are sent: when it changes, they must be entered again.",
+            "title": "Is Address",
+            "type": "boolean"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -5535,7 +5540,8 @@
           "default",
           "placeholder",
           "help",
-          "options"
+          "options",
+          "is_address"
         ],
         "title": "FormFieldResponse",
         "type": "object"

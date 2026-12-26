@@ -32,6 +32,7 @@ class FormFieldResponse(BaseModel):
     placeholder: str | None
     help: str | None
     options: list[str]
+    is_address: bool = Field(description="Where the secrets are sent: when it changes, they must be entered again.")
 
 
 class ProviderResponse(BaseModel):
@@ -140,6 +141,7 @@ def field_response(spec: FormField) -> FormFieldResponse:
         placeholder=spec.placeholder,
         help=spec.help,
         options=list(spec.options),
+        is_address=spec.is_address,
     )
 
 

@@ -19,6 +19,7 @@ from services.providers.contracts import (
     CustomProviderRecord,
     CustomProviderSlugTakenError,
     InvalidCredentialsInputError,
+    SecretNeededForNewAddressError,
     UnknownProviderError,
 )
 from services.providers.credentials import mask_secret
@@ -275,3 +276,42 @@ def test_add_and_remove_provider_models_for_builtin_and_custom(plugin, store) ->
     )
     assert svc.add_model(caller, created.provider, "m2") == ("m1", "m2")
     assert svc.remove_model(caller, created.provider, "m1") == ("m2",)
+
+
+ELSEWHERE = "https://elsewhere.example/v1"
+
+
+@pytest.mark.parametrize("key", [None, mask_secret(VALID_KEY)], ids=["left out", "masked"])
+def test_a_custom_provider_moves_only_with_its_key(key, plugin, store) -> None:
+    svc = ProviderService(
+        catalog=FakeCatalog(plugin),
+        store=store,
+        cipher=AesGcmCredentialCipher(b"k" * 32),
+        custom=InMemoryCustomProviderStore(),
+    )
+    caller = admin()
+    made = svc.create_custom(caller, CustomProviderInput(label="A", base_url="https://a.example/v1", api_key=VALID_KEY))
+
+    with pytest.raises(SecretNeededForNewAddressError):
+        svc.update_custom(caller, made.id, CustomProviderInput(label="A", base_url=ELSEWHERE, api_key=key))
+    with pytest.raises(SecretNeededForNewAddressError):
+        svc.check_custom(caller, made.id, "m", base_url=ELSEWHERE, api_key=key)
+    assert plugin.checked == []
+    assert svc.list_custom(caller)[0].base_url == "https://a.example/v1"
+
+    svc.update_custom(caller, made.id, CustomProviderInput(label="B", base_url="https://a.example/v1/", api_key=key))
+    svc.update_custom(caller, made.id, CustomProviderInput(label="B", base_url=ELSEWHERE, api_key=VALID_KEY))
+    assert svc.list_custom(caller)[0].base_url == ELSEWHERE
+
+
+def test_a_custom_provider_without_a_key_moves_freely(plugin, store) -> None:
+    svc = ProviderService(
+        catalog=FakeCatalog(plugin),
+        store=store,
+        cipher=AesGcmCredentialCipher(b"k" * 32),
+        custom=InMemoryCustomProviderStore(),
+    )
+    caller = admin()
+    made = svc.create_custom(caller, CustomProviderInput(label="A", base_url="https://a.example/v1"))
+
+    assert svc.update_custom(caller, made.id, CustomProviderInput(label="A", base_url=ELSEWHERE)).base_url == ELSEWHERE

@@ -2,6 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 
+import { StoredSecrets } from "@/features/providers";
 import {
   type ExternalApiBody,
   type ExternalApiResponse,
@@ -156,7 +157,7 @@ function ConnectionDialog({ api }: { api?: ExternalApiResponse }) {
 function ConnectionFields({ api }: { api?: ExternalApiResponse }) {
   const { t } = useTranslation();
   return (
-    <>
+    <StoredSecrets addresses={{ endpoint: api?.endpoint }} secrets={{ api_key: api?.api_key }}>
       <Field label={t("fields.name")}>
         <FieldControl name="name" required maxLength={255} defaultValue={api?.name} />
       </Field>
@@ -205,6 +206,6 @@ function ConnectionFields({ api }: { api?: ExternalApiResponse }) {
           defaultValue={api?.timeout_seconds ?? 10}
         />
       </Field>
-    </>
+    </StoredSecrets>
   );
 }

@@ -14,6 +14,7 @@ function field(name: string, type: string): FormFieldResponse {
     help: null,
     placeholder: null,
     options: [],
+    is_address: false,
   };
 }
 

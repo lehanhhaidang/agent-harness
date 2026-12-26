@@ -153,6 +153,7 @@
     "http_credential_name_taken": "Đã có thông tin xác thực trùng tên.",
     "http_credential_in_use": "Thông tin xác thực đang được dùng. Hãy gỡ nó ở nơi đang dùng trước.",
     "http_credential_limit_reached": "Workspace đã đạt số thông tin xác thực tối đa.",
+    "secret_needed_for_new_address": "Hãy nhập lại giá trị bí mật: nó không được gửi tới địa chỉ mới.",
     "http_credential_secret_needed": "Nhập lại giá trị bí mật để cho phép thêm host.",
     "invalid_http_credential": "Kiểm tra lại host và các giá trị. Host là tên như api.example.com hoặc *.example.com, và header chỉ chứa được ký tự thường.",
     "channel_refused": "Nền tảng từ chối yêu cầu.",
@@ -294,6 +295,7 @@
     "deleteDescription": "Agent dùng nhà cung cấp này sẽ ngừng trả lời đến khi lưu thông tin mới.",
     "checkModel": "Model để kiểm tra kết nối",
     "checkModelHint": "Phép kiểm tra gửi một yêu cầu rất nhỏ tới model này bằng các giá trị ở trên.",
+    "secretForNewAddress": "Địa chỉ đã đổi: hãy nhập lại giá trị bí mật. Giá trị đã lưu chỉ dùng cho địa chỉ cũ.",
     "testConnection": "Kiểm tra kết nối",
     "contextWindow": {
       "title": "Sức chứa của model",
